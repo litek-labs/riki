@@ -25,7 +25,7 @@ withDefaults(
 			variant="soft"
 			size="lg"
 			class="rounded-full"
-			@click="() => openComposer()"
+			@click="() => openEditor()"
 		/>
 		<UButton
 			v-else-if="variant === 'menu'"
@@ -38,7 +38,7 @@ withDefaults(
 			:ui="{
 				leadingIcon: 'text-dimmed transition-colors group-hover:text-default',
 			}"
-			@click="() => openComposer()"
+			@click="() => openEditor()"
 		/>
 		<UTooltip v-else :text="$t('note.newNote')" :kbds="shortcutStore.kbds('newNote')">
 			<UButton
@@ -46,7 +46,7 @@ withDefaults(
 				color="neutral"
 				variant="ghost"
 				class="px-2"
-				@click="() => openComposer()"
+				@click="() => openEditor()"
 			/>
 		</UTooltip>
 	</template>

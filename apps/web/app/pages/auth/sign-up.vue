@@ -3,6 +3,7 @@ import type { AuthFormField } from '@nuxt/ui'
 import * as z from 'zod'
 
 definePageMeta({ middleware: 'guest' })
+useSeoMeta({ title: $t('auth.signUp') })
 
 const { t } = useI18n()
 const appConfig = useAppConfig()

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-definePageMeta({ title: 'settings.preferences.label' })
+useSeoMeta({ title: $t('settings.preferences.label') })
 
 const settingsStore = useSettingsStore()
 const { state } = storeToRefs(settingsStore)

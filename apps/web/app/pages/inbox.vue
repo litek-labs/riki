@@ -6,6 +6,7 @@ import type { ListNotesResponse, NoteInbox } from '#shared/types/note'
 import { noteQueryFromFilter } from '~/utils/note-query'
 
 definePageMeta({ layout: false })
+useSeoMeta({ title: $t('note.inbox') })
 
 const route = useRoute()
 const router = useRouter()
@@ -23,7 +24,7 @@ const noteList = useTemplateRef<{ scrollToIndex: (index: number) => void }>('not
 const { selectedId } = useNoteListShortcuts(
 	visibleNotes,
 	(index) => noteList.value?.scrollToIndex(index),
-	openComposer,
+	openEditor,
 )
 
 noteStore.start()
@@ -140,7 +141,7 @@ if (initialNotes.value) noteStore.hydrate(initialNotes.value)
 			:loaded="!reviewPending"
 			columns="single"
 			show-actions
-			@select="openComposer"
+			@select="openEditor"
 		>
 			<template #empty>
 				<UEmpty variant="naked" :icon="appConfig.ui.icons.note" :title="$t('inbox.emptyTitle')" />
@@ -155,7 +156,7 @@ if (initialNotes.value) noteStore.hydrate(initialNotes.value)
 				columns="single"
 				:ready="notesReady"
 				show-actions
-				@select="openComposer"
+				@select="openEditor"
 				@load-more="noteStore.loadMore()"
 			>
 				<template #empty>

@@ -4,6 +4,7 @@ import type { ListNotesResponse } from '#shared/types/note'
 import { noteQueryFromFilter } from '~/utils/note-query'
 
 definePageMeta({ layout: false })
+useSeoMeta({ title: $t('note.library') })
 
 const noteStore = useNoteStore()
 const { visibleNotes } = storeToRefs(noteStore)
@@ -53,7 +54,7 @@ const noteList = useTemplateRef<{
 const { selectedId } = useNoteListShortcuts(
 	visibleNotes,
 	(index) => noteList.value?.scrollToIndex(index),
-	openComposer,
+	openEditor,
 )
 
 noteStore.start()
@@ -80,7 +81,7 @@ watch(
 				:ready="notesReady"
 				show-actions
 				actions-menu
-				@select="openComposer"
+				@select="openEditor"
 				@load-more="noteStore.loadMore()"
 			>
 				<template #empty>
