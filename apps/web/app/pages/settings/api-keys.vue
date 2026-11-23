@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import type { ApiKey } from '@better-auth/api-key'
 
-definePageMeta({ layout: false, title: 'settings.apiKeys.label' })
+definePageMeta({ layout: false })
+useSeoMeta({ title: $t('settings.apiKeys.label') })
 
 type ApiKeyItem = Omit<ApiKey, 'key'>
 

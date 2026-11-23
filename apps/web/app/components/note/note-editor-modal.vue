@@ -251,7 +251,7 @@ async function handleSend() {
 </script>
 
 <template>
-	<UModal v-model:open="open">
+	<UDrawer v-model:open="open" :ui="{ container: 'max-w-2xl mx-auto' }">
 		<template #body>
 			<UEditor
 				ref="editorRef"
@@ -343,5 +343,5 @@ async function handleSend() {
 				</UFieldGroup>
 			</div>
 		</template>
-	</UModal>
+	</UDrawer>
 </template>

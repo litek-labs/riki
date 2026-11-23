@@ -1,17 +1,35 @@
 <script setup lang="ts">
 import type { Note } from '#shared/types/note'
+import { planNoteImages } from '#shared/utils/note-content'
+import { cleanText } from '#shared/utils/link-preview'
 
 definePageMeta({ layout: false })
 
 const route = useRoute()
 const appConfig = useAppConfig()
-
-const noteId = computed(() => String(route.params.noteId ?? ''))
-
+const noteId = computed(() => String(route.params.id ?? ''))
 const { data: note, error } = await useFetch<Note>(
 	() => `/api/notes/${encodeURIComponent(noteId.value)}`,
 	{ watch: [noteId] },
 )
+
+const noteTitle = computed(() => cleanText(note.value?.content, 80) ?? $t('note.detailTitle'))
+const description = computed(() => cleanText(note.value?.content, 160) ?? $t('note.detailTitle'))
+const noteImage = computed(() =>
+	note.value ? planNoteImages(note.value.content)[0]?.src : undefined,
+)
+
+useSeoMeta({
+	title: noteTitle,
+	description,
+	ogType: 'article',
+	ogTitle: noteTitle,
+	ogDescription: description,
+	ogImage: noteImage,
+	twitterCard: 'summary',
+	twitterTitle: noteTitle,
+	twitterDescription: description,
+})
 </script>
 
 <template>

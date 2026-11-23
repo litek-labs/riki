@@ -92,7 +92,7 @@ function openNote(note: NoteListItem) {
 	const current = notes.value.find((item) => item.id === note.id)
 	if (!current || current.status === noteStatus.archived) return
 	close()
-	openComposer(current)
+	openEditor(current)
 }
 
 function noteItem(note: NoteListItem): CommandPaletteItem {
@@ -122,7 +122,7 @@ function applyScope(scope: CommandPaletteScope) {
 
 function createNote() {
 	close()
-	openComposer()
+	openEditor()
 }
 
 function createSpace() {

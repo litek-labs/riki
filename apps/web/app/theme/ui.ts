@@ -13,6 +13,12 @@ export const tagChip = tv({
 	defaultVariants: { state: 'active' },
 })
 
+const overlayTheme = {
+	slots: {
+		overlay: 'fixed inset-0 backdrop-blur-xs bg-elevated/75',
+	},
+}
+
 const selectSlots = {
 	slots: {
 		content: 'min-w-fit',
@@ -95,18 +101,14 @@ export const uiTheme = {
 		},
 	},
 	modal: {
+		...overlayTheme,
 		slots: {
-			overlay: 'backdrop-blur-xs',
+			...overlayTheme.slots,
 			footer: 'bg-muted dark:bg-muted/20',
 		},
-		variants: {
-			overlay: {
-				true: {
-					overlay: 'bg-black/10 dark:bg-black/20',
-				},
-			},
-		},
 	},
+	slideover: { ...overlayTheme },
+	drawer: { ...overlayTheme },
 	commandPalette: {
 		slots: {
 			root: 'divide-none',

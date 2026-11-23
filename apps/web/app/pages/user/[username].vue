@@ -4,6 +4,8 @@ import { noteVisibility } from '#shared/types/note'
 import type { ListNotesResponse, NoteListItem } from '#shared/types/note'
 import type { UserProfile } from '#shared/types/user'
 
+useSeoMeta({ title: $t('profile.label') })
+
 const route = useRoute()
 const appConfig = useAppConfig()
 const { t, locale } = useI18n()
@@ -146,7 +148,7 @@ onMounted(() => {
 									v-for="note in notes"
 									:key="note.id"
 									:note="note"
-									@select="openComposer"
+									@select="openEditor"
 								/>
 								<UEmpty
 									v-if="done && !notes.length"
@@ -159,12 +161,7 @@ onMounted(() => {
 						</template>
 					</UAccordion>
 					<template v-else>
-						<NoteListItem
-							v-for="note in notes"
-							:key="note.id"
-							:note="note"
-							@select="openComposer"
-						/>
+						<NoteListItem v-for="note in notes" :key="note.id" :note="note" @select="openEditor" />
 						<UEmpty
 							v-if="done && !notes.length"
 							variant="naked"

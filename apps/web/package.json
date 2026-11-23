@@ -1,6 +1,7 @@
 {
 	"name": "@riki/web",
 	"version": "0.3.0",
+	"type": "module",
 	"scripts": {
 		"dev": "nuxt dev",
 		"build": "nuxt build",

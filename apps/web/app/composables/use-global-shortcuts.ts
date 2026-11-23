@@ -1,5 +1,5 @@
 import { openCommandPalette } from '~/utils/command-palette'
-import { openComposer } from '~/utils/open-composer'
+import { openEditor } from '~/utils/open-editor'
 import { globalShortcutActions } from '~/utils/shortcuts'
 import type { GlobalShortcutId } from '~/utils/shortcuts'
 
@@ -25,7 +25,7 @@ export function useGlobalShortcuts() {
 		},
 		newNote: () => {
 			if (!session.value.data?.user || hasOpenOverlay()) return
-			openComposer()
+			openEditor()
 		},
 		inbox: () => {
 			if (hasOpenOverlay()) return
