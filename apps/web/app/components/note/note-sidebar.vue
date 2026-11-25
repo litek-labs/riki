@@ -17,8 +17,6 @@ const tagStore = useTagStore()
 const viewStore = useViewStore()
 const noteStore = useNoteStore()
 const { forSpace, forView } = useEntityIcon()
-const { item: columnItem } = useNoteColumnMenu()
-const { item: sortItem } = useNoteSortMenu()
 const { spaces } = storeToRefs(spaceStore)
 const { tags } = storeToRefs(tagStore)
 const { target, pinnedTargets, unpinnedViews, unpinnedSpaces, unpinnedTags } =
@@ -129,7 +127,6 @@ function spaceActions(space: SpaceListItem): DropdownMenuItem[][] {
 			},
 		],
 		[pinAction(sidebarKind.space, space.id)],
-		[columnItem.value, sortItem.value],
 		[
 			{
 				label: t('common.delete'),
@@ -151,7 +148,6 @@ function viewActions(view: { id: string; name: string }): DropdownMenuItem[][] {
 				onSelect: () => openEditView(view.id),
 			},
 		],
-		[columnItem.value, sortItem.value],
 		[
 			{
 				label: t('common.delete'),
@@ -185,7 +181,6 @@ function pinAction(kind: SidebarKind, id: string): DropdownMenuItem {
 function tagActions(tag: TagListItem): DropdownMenuItem[][] {
 	return [
 		[pinAction(sidebarKind.tag, tag.id)],
-		[columnItem.value, sortItem.value],
 		[
 			{
 				label: t('common.delete'),
@@ -255,7 +250,11 @@ const pinnedItems = computed<NavigationMenuItem[]>(() =>
 const items = computed<NavigationMenuItem[][]>(() => {
 	const rows: NavigationMenuItem[][] = []
 
-	rows.push([...builtinItems.value, ...pinnedItems.value])
+	rows.push(builtinItems.value)
+
+	if (pinnedItems.value.length) {
+		rows.push([{ label: t('common.pinned'), type: 'label' }, ...pinnedItems.value])
+	}
 
 	rows.push([
 		{ label: t('view.label'), type: 'label', slot: 'views' },

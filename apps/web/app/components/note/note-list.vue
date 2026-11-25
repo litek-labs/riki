@@ -23,7 +23,10 @@ const emit = defineEmits<{
 
 const scrollArea = useTemplateRef<{
 	$el: HTMLElement
-	virtualizer?: { scrollToIndex: (index: number, options?: Record<string, unknown>) => void }
+	virtualizer?: {
+		scrollToIndex: (index: number, options?: Record<string, unknown>) => void
+		measure: () => void
+	}
 }>('scrollArea')
 
 const settingsStore = useSettingsStore()
@@ -65,6 +68,22 @@ const virtualize = computed(() => ({
 	getItemKey: noteKey,
 	initialRect: { width: 0, height: 800 },
 }))
+
+const noteIds = computed(() => props.notes.map((note) => note.id))
+
+// Lane assignments are cached by index, so reorders and removals need a full reset.
+watch(
+	noteIds,
+	(ids, previous) => {
+		if (previous.length === 0) return
+		const unchanged =
+			ids.length === previous.length && ids.every((id, index) => id === previous[index])
+		const appended =
+			ids.length > previous.length && previous.every((id, index) => ids[index] === id)
+		if (!unchanged && !appended) scrollArea.value?.virtualizer?.measure()
+	},
+	{ flush: 'post' },
+)
 
 const scrollAreaUi = computed(() => {
 	if (props.columns === 'single') return { viewport: 'mx-auto max-w-2xl' }

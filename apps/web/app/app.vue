@@ -1,6 +1,6 @@
 <script setup lang="ts">
 useGlobalShortcuts()
-useSeoMeta({ title: 'Riki', titleTemplate: '%s | Riki' })
+useSeoMeta({ title: 'Riki', titleTemplate: '%s - Riki' })
 </script>
 
 <template>

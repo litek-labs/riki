@@ -2,7 +2,7 @@
 import { globalShortcutActions, noteViewShortcutActions, shortcutActions } from '~/utils/shortcuts'
 import type { ShortcutId } from '~/utils/shortcuts'
 
-definePageMeta({ layout: false })
+definePageMeta({ layout: false, title: 'settings.shortcuts.label' })
 useSeoMeta({ title: $t('settings.shortcuts.label') })
 
 const { t } = useI18n()
