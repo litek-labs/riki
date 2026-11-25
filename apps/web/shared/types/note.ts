@@ -76,7 +76,6 @@ export const createNoteBodySchema = z.object({
 		.min(1)
 		.nullish()
 		.transform((value) => value ?? null),
-	tagNames: z.array(z.string().trim().min(1)).optional(),
 	visibility: z.enum(noteVisibility).default(noteVisibility.private),
 	status: z.enum(noteStatus).default(noteStatus.normal),
 })
@@ -88,7 +87,6 @@ export const updateNoteBodySchema = z
 	.object({
 		content: z.string().trim().min(1).optional(),
 		spaceId: z.union([z.string().trim().min(1), z.null()]).optional(),
-		tagNames: z.array(z.string().trim().min(1)).optional(),
 		visibility: z.enum(noteVisibility).optional(),
 		status: z.enum(noteStatus).optional(),
 		updatedAt: z.number().int().positive().optional(),
@@ -97,7 +95,6 @@ export const updateNoteBodySchema = z
 		(body) =>
 			body.content !== undefined ||
 			body.spaceId !== undefined ||
-			body.tagNames !== undefined ||
 			body.status !== undefined ||
 			body.visibility !== undefined,
 		{

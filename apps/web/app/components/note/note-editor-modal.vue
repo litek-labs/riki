@@ -230,7 +230,6 @@ async function handleSend() {
 		const body = {
 			content: trimmed,
 			spaceId: spaceId.value,
-			tagNames: extractTagNames(editorRef.value?.editor),
 			visibility: visibility.value,
 		}
 		if (props.note?.id) await noteStore.update(props.note.id, body)

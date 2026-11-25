@@ -1,28 +1,6 @@
 import Mention from '@tiptap/extension-mention'
+import { matchTagAt, nextTagIndex } from '#shared/utils/tag'
 import { tagChip } from '~/theme/ui'
-
-const tagPattern = /^:tag\{label="((?:[^"\\]|\\.)*)"\}/
-const startPattern = /(?<!:):tag\{label="/
-
-function unescape(value: string): string {
-	return value.replace(/\\(.)/g, '$1')
-}
-
-function escape(value: string): string {
-	return value.replace(/\\/g, '\\\\').replace(/"/g, '\\"')
-}
-
-function startOfTag(src: string): number {
-	return src.search(startPattern)
-}
-
-function tokenizeTag(src: string) {
-	const matched = tagPattern.exec(src)
-	if (!matched) return undefined
-	const label = unescape(matched[1] ?? '')
-
-	return { type: 'mention', raw: matched[0], content: '', attributes: { label } }
-}
 
 interface TagRenderContext {
 	previousNode?: unknown
@@ -39,11 +17,27 @@ function needsSpace(context?: TagRenderContext): boolean {
 	return !!last && !' \t\n*_['.includes(last)
 }
 
-function renderTag(node: { attrs?: Record<string, unknown> }, ...rest: unknown[]): string {
-	const label = node.attrs?.label
-	const prefix = needsSpace(rest[1] as TagRenderContext | undefined) ? ' ' : ''
+function tokenizeTag(src: string) {
+	const matched = matchTagAt(src)
+	if (!matched) return undefined
 
-	return `${prefix}:tag{label="${escape(typeof label === 'string' ? label : '')}"}`
+	return {
+		type: 'mention',
+		raw: `#${matched.name}`,
+		content: '',
+		attributes: { label: matched.name },
+	}
+}
+
+function renderTag(
+	node: { attrs?: Record<string, unknown> },
+	_helpers: unknown,
+	context?: TagRenderContext,
+): string {
+	const label = typeof node.attrs?.label === 'string' ? node.attrs.label : ''
+	const prefix = needsSpace(context) ? ' ' : ''
+
+	return `${prefix}#${label}`
 }
 
 function chipClass(label: unknown) {
@@ -55,7 +49,12 @@ function chipClass(label: unknown) {
 }
 
 export const tagMention = Mention.extend({
-	markdownTokenizer: { name: 'mention', level: 'inline', start: startOfTag, tokenize: tokenizeTag },
+	markdownTokenizer: {
+		name: 'mention',
+		level: 'inline',
+		start: nextTagIndex,
+		tokenize: tokenizeTag,
+	},
 	parseMarkdown: (token: any, h: any) =>
 		h.createNode('mention', { mentionSuggestionChar: '#', ...token.attributes }),
 	renderMarkdown: renderTag,

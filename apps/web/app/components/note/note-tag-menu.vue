@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { EditorMentionMenuItem } from '@nuxt/ui'
 import type { TagListItem } from '#shared/types/tag'
+import { normalizeTagName } from '#shared/utils/tag'
 
 defineProps<{
 	editor: any
@@ -26,11 +27,14 @@ watch(
 	{ immediate: true },
 )
 
-const name = computed(() => searchTerm.value.trim().replace(/\/+$/, ''))
+const name = computed(() => normalizeTagName(searchTerm.value) ?? '')
 const query = computed(() => name.value.toLowerCase())
 
 const items = computed<EditorMentionMenuItem[]>(() => {
-	const matches = results.value.map((tag) => ({ label: tag.name }))
+	const matches = results.value.flatMap((tag) => {
+		const label = normalizeTagName(tag.name)
+		return label ? [{ label }] : []
+	})
 	if (name.value && !matches.some((item) => item.label.toLowerCase() === query.value)) {
 		return [{ label: name.value, icon: appConfig.ui.icons.plus }, ...matches]
 	}

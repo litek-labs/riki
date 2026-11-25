@@ -1,10 +1,13 @@
 import { db } from '#server/utils/db'
 import { noteTags, tags } from '#server/db/schemas'
+import { normalizeTagName } from '#shared/utils/tag'
 import { and, eq, inArray, sql } from 'drizzle-orm'
 
 function dedupeTagNames(tagNames: string[]): string[] {
 	const deduped = new Map<string, string>()
-	for (const name of tagNames) {
+	for (const raw of tagNames) {
+		const name = normalizeTagName(raw)
+		if (!name) continue
 		const key = name.toLowerCase()
 		if (!deduped.has(key)) deduped.set(key, name)
 	}

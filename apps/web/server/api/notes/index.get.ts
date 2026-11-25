@@ -296,7 +296,6 @@ defineRouteMeta({
 								type: ['string', 'null'],
 								description: 'Space to assign to the note, or null for unassigned.',
 							},
-							tagNames: { type: 'array', items: { type: 'string' } },
 							visibility: { $ref: '#/components/schemas/NoteVisibility', default: 'private' },
 							status: { $ref: '#/components/schemas/NoteStatus', default: 'normal' },
 						},
@@ -304,11 +303,10 @@ defineRouteMeta({
 					UpdateNoteRequest: {
 						type: 'object',
 						description:
-							'At least one of content, spaceId, tagNames, status, or visibility must be present. updatedAt alone is not enough.',
+							'At least one of content, spaceId, status, or visibility must be present. updatedAt alone is not enough. Tags are derived from content.',
 						properties: {
 							content: { type: 'string' },
 							spaceId: { type: ['string', 'null'] },
-							tagNames: { type: 'array', items: { type: 'string' } },
 							visibility: { $ref: '#/components/schemas/NoteVisibility' },
 							status: { $ref: '#/components/schemas/NoteStatus' },
 							updatedAt: {

@@ -16,6 +16,7 @@ import type {
 import type { NoteInbox } from '#shared/types/note'
 import type { ViewFilter } from '#shared/types/view'
 import { newId } from '#shared/utils/id'
+import { extractTagNames } from '#shared/utils/tag'
 
 type NoteVisibilityValue = (typeof noteVisibility)[keyof typeof noteVisibility]
 type NoteStatusValue = (typeof noteStatus)[keyof typeof noteStatus]
@@ -27,7 +28,6 @@ interface InboxScope extends ViewFilter {
 interface OutboxPayload {
 	content: string
 	spaceId: string | null
-	tagNames?: string[]
 	visibility: NoteVisibilityValue
 	status: NoteStatusValue
 }
@@ -285,8 +285,8 @@ export const useNoteStore = defineStore('note', () => {
 		return notes.value.findIndex((note) => note.id === id)
 	}
 
-	function resolvedTagIds(tagNames?: string[]): string[] {
-		if (!tagNames?.length) return []
+	function resolvedTagIds(tagNames: string[]): string[] {
+		if (!tagNames.length) return []
 		const byName = new Map(tagStore.tags.map((tag) => [tag.name.toLowerCase(), tag.id]))
 		return tagNames
 			.map((name) => byName.get(name.toLowerCase()))
@@ -357,14 +357,13 @@ export const useNoteStore = defineStore('note', () => {
 		outbox.value = [...outbox.value.filter((item) => item.noteId !== row.noteId), row]
 	}
 
-	function enqueueFor(note: NoteListItem, kind: OutboxRow['kind'], tagNames?: string[]) {
+	function enqueueFor(note: NoteListItem, kind: OutboxRow['kind']) {
 		enqueue({
 			noteId: note.id,
 			kind,
 			payload: {
 				content: note.content,
 				spaceId: note.spaceId,
-				...(tagNames ? { tagNames } : {}),
 				visibility: note.visibility,
 				status: note.status,
 			},
@@ -383,7 +382,6 @@ export const useNoteStore = defineStore('note', () => {
 		const body = {
 			content: row.payload.content,
 			spaceId: row.payload.spaceId,
-			...(row.payload.tagNames ? { tagNames: row.payload.tagNames } : {}),
 			visibility: row.payload.visibility,
 			status: row.payload.status,
 			updatedAt: row.updatedAt,
@@ -558,14 +556,14 @@ export const useNoteStore = defineStore('note', () => {
 			content: input.content,
 			linkPreviews: {},
 			spaceId,
-			tagIds: resolvedTagIds(input.tagNames),
+			tagIds: resolvedTagIds(extractTagNames(input.content)),
 			visibility: input.visibility ?? noteVisibility.private,
 			status: input.status ?? noteStatus.normal,
 			createdAt: now,
 			updatedAt: now,
 		}
 		notes.value = [note, ...notes.value]
-		enqueueFor(note, 'create', input.tagNames)
+		enqueueFor(note, 'create')
 		const rejected = await flush()
 		if (rejected) throw rejected
 		return note
@@ -580,14 +578,17 @@ export const useNoteStore = defineStore('note', () => {
 			...previous,
 			content: body.content ?? previous.content,
 			spaceId: body.spaceId === undefined ? previous.spaceId : body.spaceId,
-			tagIds: body.tagNames ? resolvedTagIds(body.tagNames) : previous.tagIds,
+			tagIds:
+				body.content === undefined
+					? previous.tagIds
+					: resolvedTagIds(extractTagNames(body.content)),
 			visibility: body.visibility ?? previous.visibility,
 			status: body.status ?? previous.status,
 			updatedAt: new Date(),
 		}
 		notes.value = notes.value.map((note) => (note.id === id ? next : note))
 
-		enqueueFor(next, 'update', body.tagNames)
+		enqueueFor(next, 'update')
 		const rejected = await flush()
 		if (rejected) throw rejected
 		return next
