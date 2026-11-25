@@ -603,10 +603,10 @@ const showUpdatedAt = computed(() => props.note.updatedAt !== props.note.created
 			<div class="flex flex-wrap items-center gap-2 pl-2 text-xs text-muted sm:py-1 sm:text-sm">
 				<div class="flex items-center gap-1 truncate">
 					<UTooltip v-if="isPinned" :text="$t('common.pinned')">
-						<UIcon :name="appConfig.ui.icons.pin" class="size-3.5 shrink-0" />
+						<UIcon :name="appConfig.ui.icons.pin" class="size-4 shrink-0" />
 					</UTooltip>
 					<UTooltip v-if="hasDraft" :text="$t('note.draft')">
-						<UIcon :name="appConfig.ui.icons.notePen" class="size-3.5 shrink-0 text-warning" />
+						<UIcon :name="appConfig.ui.icons.notePen" class="size-4 shrink-0 text-warning" />
 					</UTooltip>
 					<UTooltip v-if="isUnsynced" :text="$t('note.unsynced')">
 						<UButton
@@ -628,7 +628,7 @@ const showUpdatedAt = computed(() => props.note.updatedAt !== props.note.created
 				</div>
 				<div class="flex shrink-0 items-center gap-1">
 					<div v-if="noteSpaceName" class="flex shrink-0 items-center gap-1">
-						<UIcon :name="noteSpaceIcon" class="size-3.5 shrink-0" />
+						<UIcon :name="noteSpaceIcon" class="size-4 shrink-0" />
 						<span class="max-w-24 truncate">{{ noteSpaceName }}</span>
 					</div>
 				</div>

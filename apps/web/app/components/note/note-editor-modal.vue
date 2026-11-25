@@ -33,6 +33,9 @@ const viewStore = useViewStore()
 const spaceStore = useSpaceStore()
 
 const spaceFormModal = overlay.create(LazyNoteSpaceFormModal)
+const [DefineEditorBody, ReuseEditorBody] = createReusableTemplate()
+const [DefineEditorFooter, ReuseEditorFooter] = createReusableTemplate()
+const isDesktop = useMediaQuery('(min-width: 768px)')
 
 const content = ref('')
 const spaceId = ref<string | null>(null)
@@ -250,97 +253,111 @@ async function handleSend() {
 </script>
 
 <template>
-	<UDrawer v-model:open="open" :ui="{ container: 'max-w-2xl mx-auto' }">
-		<template #body>
-			<UEditor
-				ref="editorRef"
-				v-slot="{ editor }"
-				v-model="content"
-				content-type="markdown"
-				:placeholder="$t('note.editorPlaceholder')"
-				:mention="false"
-				:extensions="[TaskList, TaskItem, tagMention]"
-				:handlers="editorHandlers"
-				class="min-h-48 w-full"
+	<DefineEditorBody>
+		<UEditor
+			ref="editorRef"
+			v-slot="{ editor }"
+			v-model="content"
+			content-type="markdown"
+			:placeholder="$t('note.editorPlaceholder')"
+			:mention="false"
+			:extensions="[TaskList, TaskItem, tagMention]"
+			:handlers="editorHandlers"
+			class="min-h-48 w-full"
+		>
+			<UEditorToolbar
+				:editor="editor"
+				:items="toolbarItems"
+				layout="bubble"
+				:options="{ placement: 'top', offset: 8 }"
 			>
-				<UEditorToolbar
-					:editor="editor"
-					:items="toolbarItems"
-					layout="bubble"
-					:options="{ placement: 'top', offset: 8 }"
-				>
-					<template #link="{ item, isActive, isDisabled }">
-						<UTooltip :text="$t('note.link')" :disabled="isDisabled(item)">
-							<UButton
-								:icon="appConfig.ui.icons.link"
-								:aria-label="$t('note.link')"
-								color="neutral"
-								active-color="primary"
-								variant="ghost"
-								active-variant="soft"
-								size="sm"
-								:active="isActive(item)"
-								:disabled="isDisabled(item)"
-								@click="openLinkPopover"
-							/>
-						</UTooltip>
-					</template>
-					<template #image="{ item, isActive, isDisabled }">
-						<UTooltip :text="$t('note.attachImage')" :disabled="isDisabled(item)">
-							<UButton
-								:icon="appConfig.ui.icons.image"
-								:aria-label="$t('note.attachImage')"
-								color="neutral"
-								active-color="primary"
-								variant="ghost"
-								active-variant="soft"
-								size="sm"
-								:active="isActive(item)"
-								:disabled="isDisabled(item)"
-								@click="openImagePopover"
-							/>
-						</UTooltip>
-					</template>
-				</UEditorToolbar>
-				<UEditorSuggestionMenu :editor="editor" :items="suggestionItems" />
-				<NoteLinkPopover ref="linkPopoverRef" :editor="editor" />
-				<NoteImagePopover ref="imagePopoverRef" :editor="editor" />
-				<NoteTagMenu :editor="editor" />
-			</UEditor>
+				<template #link="{ item, isActive, isDisabled }">
+					<UTooltip :text="$t('note.link')" :disabled="isDisabled(item)">
+						<UButton
+							:icon="appConfig.ui.icons.link"
+							:aria-label="$t('note.link')"
+							color="neutral"
+							active-color="primary"
+							variant="ghost"
+							active-variant="soft"
+							size="sm"
+							:active="isActive(item)"
+							:disabled="isDisabled(item)"
+							@click="openLinkPopover"
+						/>
+					</UTooltip>
+				</template>
+				<template #image="{ item, isActive, isDisabled }">
+					<UTooltip :text="$t('note.attachImage')" :disabled="isDisabled(item)">
+						<UButton
+							:icon="appConfig.ui.icons.image"
+							:aria-label="$t('note.attachImage')"
+							color="neutral"
+							active-color="primary"
+							variant="ghost"
+							active-variant="soft"
+							size="sm"
+							:active="isActive(item)"
+							:disabled="isDisabled(item)"
+							@click="openImagePopover"
+						/>
+					</UTooltip>
+				</template>
+			</UEditorToolbar>
+			<UEditorSuggestionMenu :editor="editor" :items="suggestionItems" />
+			<NoteLinkPopover ref="linkPopoverRef" :editor="editor" />
+			<NoteImagePopover ref="imagePopoverRef" :editor="editor" />
+			<NoteTagMenu :editor="editor" />
+		</UEditor>
+	</DefineEditorBody>
+	<DefineEditorFooter>
+		<div class="flex w-full items-center gap-1">
+			<UDropdownMenu :items="addItems" :content="{ align: 'start', side: 'top' }">
+				<UButton :icon="appConfig.ui.icons.plus" color="neutral" variant="ghost" />
+			</UDropdownMenu>
+			<NoteSpacePicker
+				:space-id="spaceId"
+				modal
+				align="start"
+				@select="spaceId = $event"
+				@create="openNewSpace"
+			>
+				<UButton
+					:icon="spaceIcon"
+					:label="spaceLabel"
+					color="neutral"
+					variant="ghost"
+					:ui="{ leadingIcon: 'size-4' }"
+				/>
+			</NoteSpacePicker>
+			<UFieldGroup class="ml-auto">
+				<UButton :label="submitLabel" variant="soft" :loading="sending" @click="handleSend" />
+				<UDropdownMenu :items="visibilityItems" :content="{ align: 'end', side: 'top' }">
+					<UTooltip :text="$t(currentVisibility.label)">
+						<UButton
+							:icon="appConfig.ui.icons.chevronDown"
+							:aria-label="$t('note.visibilityLabel')"
+							variant="soft"
+						/>
+					</UTooltip>
+				</UDropdownMenu>
+			</UFieldGroup>
+		</div>
+	</DefineEditorFooter>
+	<UModal v-if="isDesktop" v-model:open="open" :ui="{ content: 'sm:max-w-2xl' }">
+		<template #body>
+			<ReuseEditorBody />
 		</template>
 		<template #footer>
-			<div class="flex w-full items-center gap-1">
-				<UDropdownMenu :items="addItems" :content="{ align: 'start', side: 'top' }">
-					<UButton :icon="appConfig.ui.icons.plus" color="neutral" variant="ghost" />
-				</UDropdownMenu>
-				<NoteSpacePicker
-					:space-id="spaceId"
-					modal
-					align="start"
-					@select="spaceId = $event"
-					@create="openNewSpace"
-				>
-					<UButton
-						:icon="spaceIcon"
-						:label="spaceLabel"
-						color="neutral"
-						variant="ghost"
-						:ui="{ leadingIcon: 'size-4' }"
-					/>
-				</NoteSpacePicker>
-				<UFieldGroup class="ml-auto">
-					<UButton :label="submitLabel" variant="soft" :loading="sending" @click="handleSend" />
-					<UDropdownMenu :items="visibilityItems" :content="{ align: 'end', side: 'top' }">
-						<UTooltip :text="$t(currentVisibility.label)">
-							<UButton
-								:icon="appConfig.ui.icons.chevronDown"
-								:aria-label="$t('note.visibilityLabel')"
-								variant="soft"
-							/>
-						</UTooltip>
-					</UDropdownMenu>
-				</UFieldGroup>
-			</div>
+			<ReuseEditorFooter />
+		</template>
+	</UModal>
+	<UDrawer v-else v-model:open="open" :ui="{ container: 'max-w-2xl mx-auto' }">
+		<template #body>
+			<ReuseEditorBody />
+		</template>
+		<template #footer>
+			<ReuseEditorFooter />
 		</template>
 	</UDrawer>
 </template>

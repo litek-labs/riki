@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import * as z from 'zod'
 
+definePageMeta({ title: 'settings.account.label' })
 useSeoMeta({ title: $t('settings.account.label') })
 
 const { t } = useI18n()
