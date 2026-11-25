@@ -6,6 +6,7 @@ import { resolveTagIdsForNames, tagIdsForNote, tagLinkInserts } from '#server/ut
 import { requireUser } from '#server/utils/session'
 import { readBodyZod } from '#server/utils/validation'
 import { newId } from '#shared/utils/id'
+import { extractTagNames } from '#shared/utils/tag'
 import { and, eq } from 'drizzle-orm'
 
 defineRouteMeta({
@@ -78,7 +79,7 @@ export default defineEventHandler(async (event) => {
 
 	const noteId = body.id ?? newId()
 	const [tagIds, linkPreviews] = await Promise.all([
-		resolveTagIdsForNames(user.id, body.tagNames ?? []),
+		resolveTagIdsForNames(user.id, extractTagNames(body.content)),
 		resolveNoteLinkPreviews(body.content),
 	])
 

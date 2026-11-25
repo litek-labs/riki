@@ -5,6 +5,7 @@ import { resolveNoteLinkPreviews } from '#server/utils/note-preview'
 import { resolveTagIdsForNames, tagIdsForNote, tagLinkInserts } from '#server/utils/note-tags'
 import { requireUser } from '#server/utils/session'
 import { readBodyZod } from '#server/utils/validation'
+import { extractTagNames } from '#shared/utils/tag'
 import { and, eq } from 'drizzle-orm'
 
 defineRouteMeta({
@@ -107,8 +108,8 @@ export default defineEventHandler(async (event) => {
 		.where(and(eq(notes.id, id), eq(notes.userId, user.id)))
 		.returning()
 
-	if (body.tagNames !== undefined) {
-		const tagIds = await resolveTagIdsForNames(user.id, body.tagNames)
+	if (body.content !== undefined && body.content !== current.content) {
+		const tagIds = await resolveTagIdsForNames(user.id, extractTagNames(body.content))
 		await db.batch([
 			db.delete(noteTags).where(eq(noteTags.noteId, id)),
 			...tagLinkInserts(id, tagIds),

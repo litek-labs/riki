@@ -124,6 +124,6 @@ When a task touches a library below, consult its official documentation at the p
 ## Editor vs renderer
 
 - Tiptap `UEditor` (single modal instance) is the only writer; Comark `<Markdown>` is the reader for lists. Never mount editors in lists - ProseMirror instances are heavy, static VNodes are cheap and SSR-friendly.
-- Stored note content is strict MDC. All editor/storage translation lives in `app/utils/tiptap-tag.ts` and nowhere else. Prefer one-time data migrations over permanent runtime compat shims.
+- Stored note content is Markdown with MDC attributes where needed. Tags are plain `#name` text (hierarchy via `/`), never private syntax; grammar and extraction live in `shared/utils/tag.ts`, editor translation in `app/utils/tiptap-tag.ts`, list rendering in `app/utils/comark-tag.ts`. Prefer one-time data migrations over permanent runtime compat shims.
 - Never hand-write MDC parsing. Register or use a Comark MDC plugin/component instead.
 - Markdown images are ordinary `img` nodes. When the thumbnail gallery is enabled, cards suppress inline images and render them at the card bottom; detail keeps inline images. Uploads go directly to S3-compatible object storage (Cloudflare R2) through a server-signed PUT URL; never store image bytes locally or as data URLs. The bucket must allow PUT from the app origin.

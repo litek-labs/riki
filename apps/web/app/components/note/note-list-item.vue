@@ -19,6 +19,7 @@ import { toggleTaskItem } from '~/utils/note-tasks'
 import { createFallbackLinkPreview, isLinkPreviewUrlBlocked } from '#shared/utils/link-preview'
 import { planNoteContent, planNoteImages } from '#shared/utils/note-content'
 import type { NoteContentPlan } from '#shared/utils/note-content'
+import { tagPlugin } from '~/utils/comark-tag'
 import { noteLinkPreviewsKey } from '~/utils/note-render-context'
 import { eventToShortcut } from '~/utils/shortcuts'
 import type { NoteViewShortcutId } from '~/utils/shortcuts'
@@ -434,7 +435,8 @@ const linkPreviewPlugin = defineComarkPlugin(() => ({
 		notePlan.value = planNoteContent(state.tree)
 	},
 }))()
-const markdownPlugins = [linkPreviewPlugin]
+
+const markdownPlugins = [linkPreviewPlugin, tagPlugin]
 
 const linkSources = computed(() =>
 	notePlan.value.sources.filter((source) => !isLinkPreviewUrlBlocked(source.url)),
@@ -519,7 +521,7 @@ const markdownComponents = {
 			disabled: !interactiveTaskLists.value,
 			onToggle: onTaskCheckboxClick,
 		}),
-	tag: NoteTag,
+	hashtag: NoteTag,
 }
 
 const now = useState('notes-now', () => Date.now())
