@@ -1,6 +1,6 @@
-import { db } from '#server/utils/db'
 import { spaces } from '#server/db/schemas'
-import { createSpaceBodySchema } from '#shared/types/space'
+import { db } from '#server/utils/db'
+import { createSpaceBodySchema } from '#server/utils/request-schemas'
 import { requireUser } from '#server/utils/session'
 import { readBodyZod } from '#server/utils/validation'
 import { newId } from '#shared/utils/id'

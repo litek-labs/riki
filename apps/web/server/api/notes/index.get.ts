@@ -1,11 +1,6 @@
-import { db } from '#server/utils/db'
-import { noteTags, notes, user, views } from '#server/db/schemas'
-import { listNotesQuerySchema, noteSort, noteStatus, noteVisibility } from '#shared/types/note'
 import type { NoteSort } from '#shared/types/note'
 import type { ViewFilter } from '#shared/types/view'
-import { getSessionUser } from '#server/utils/session'
-import { normalizeViewFilter } from '#server/utils/view-filter'
-import { readQueryZod } from '#server/utils/validation'
+import type { SQL } from 'drizzle-orm'
 import {
 	and,
 	asc,
@@ -19,14 +14,19 @@ import {
 	isNull,
 	like,
 	lt,
-	ne,
 	not,
 	notExists,
 	notInArray,
 	or,
 	sql,
 } from 'drizzle-orm'
-import type { SQL } from 'drizzle-orm'
+import { noteTags, notes, user, views } from '#server/db/schemas'
+import { db } from '#server/utils/db'
+import { notesWithRelations, readableNoteCondition } from '#server/utils/notes'
+import { getSessionUser } from '#server/utils/session'
+import { readQueryZod } from '#server/utils/validation'
+import { normalizeViewFilter } from '#server/utils/view-filter'
+import { listNotesQuerySchema, noteSort, noteStatus } from '#shared/types/note'
 
 defineRouteMeta({
 	openAPI: {
@@ -203,8 +203,10 @@ defineRouteMeta({
 		$global: {
 			components: {
 				schemas: {
+					// Enums
 					NoteVisibility: { type: 'string', enum: ['private', 'protected', 'public'] },
 					NoteStatus: { type: 'string', enum: ['normal', 'later', 'pinned', 'archived'] },
+					// Notes
 					LinkPreview: {
 						type: 'object',
 						required: ['url', 'type', 'title'],
@@ -244,6 +246,7 @@ defineRouteMeta({
 							'id',
 							'content',
 							'linkPreviews',
+							'attachments',
 							'userId',
 							'spaceId',
 							'visibility',
@@ -257,6 +260,10 @@ defineRouteMeta({
 							linkPreviews: {
 								type: 'object',
 								additionalProperties: { $ref: '#/components/schemas/LinkPreview' },
+							},
+							attachments: {
+								type: 'array',
+								items: { $ref: '#/components/schemas/NoteAttachment' },
 							},
 							userId: { type: 'string' },
 							spaceId: { type: ['string', 'null'] },
@@ -298,17 +305,29 @@ defineRouteMeta({
 							},
 							visibility: { $ref: '#/components/schemas/NoteVisibility', default: 'private' },
 							status: { $ref: '#/components/schemas/NoteStatus', default: 'normal' },
+							attachmentIds: {
+								type: 'array',
+								maxItems: 50,
+								items: { type: 'string' },
+								description: 'Unattached attachment ids to associate with the note.',
+							},
 						},
 					},
 					UpdateNoteRequest: {
 						type: 'object',
 						description:
-							'At least one of content, spaceId, status, or visibility must be present. updatedAt alone is not enough. Tags are derived from content.',
+							'At least one of content, spaceId, status, visibility, or attachmentIds must be present. updatedAt alone is not enough. Tags are derived from content.',
 						properties: {
 							content: { type: 'string' },
 							spaceId: { type: ['string', 'null'] },
 							visibility: { $ref: '#/components/schemas/NoteVisibility' },
 							status: { $ref: '#/components/schemas/NoteStatus' },
+							attachmentIds: {
+								type: 'array',
+								maxItems: 50,
+								items: { type: 'string' },
+								description: 'Complete set of attachment ids to keep on the note.',
+							},
 							updatedAt: {
 								type: 'integer',
 								minimum: 1,
@@ -316,6 +335,7 @@ defineRouteMeta({
 							},
 						},
 					},
+					// Spaces
 					Space: {
 						type: 'object',
 						required: ['id', 'name', 'icon', 'userId', 'createdAt', 'updatedAt'],
@@ -354,6 +374,7 @@ defineRouteMeta({
 							icon: { type: 'string' },
 						},
 					},
+					// Tags
 					TagListItem: {
 						type: 'object',
 						required: ['id', 'name', 'usageCount'],
@@ -363,6 +384,7 @@ defineRouteMeta({
 							usageCount: { type: 'integer', minimum: 0 },
 						},
 					},
+					// Views and sidebar
 					ViewFilter: {
 						type: 'object',
 						additionalProperties: true,
@@ -438,22 +460,50 @@ defineRouteMeta({
 							position: { type: 'integer', minimum: 0 },
 						},
 					},
-					UploadRequest: {
+					// Attachments
+					NoteAttachment: {
 						type: 'object',
-						required: ['contentType'],
+						required: [
+							'id',
+							'noteId',
+							'userId',
+							'filename',
+							'contentType',
+							'size',
+							'url',
+							'createdAt',
+							'updatedAt',
+						],
 						properties: {
-							contentType: { type: 'string' },
+							id: { type: 'string' },
+							noteId: { type: ['string', 'null'] },
+							userId: { type: 'string' },
 							filename: { type: 'string' },
+							contentType: { type: 'string', description: 'MIME type.' },
+							size: { type: 'integer', minimum: 0 },
+							url: { type: 'string', format: 'uri' },
+							createdAt: { type: 'string', format: 'date-time' },
+							updatedAt: { type: 'string', format: 'date-time' },
 						},
 					},
-					UploadTarget: {
+					CreateAttachmentRequest: {
 						type: 'object',
-						required: ['uploadUrl', 'url'],
+						required: ['filename', 'contentType'],
+						properties: {
+							filename: { type: 'string' },
+							contentType: { type: 'string' },
+							size: { type: 'integer', minimum: 0, maximum: 26214400 },
+						},
+					},
+					AttachmentUpload: {
+						type: 'object',
+						required: ['uploadUrl', 'attachment'],
 						properties: {
 							uploadUrl: { type: 'string', format: 'uri' },
-							url: { type: 'string', format: 'uri' },
+							attachment: { $ref: '#/components/schemas/NoteAttachment' },
 						},
 					},
+					// Users
 					PublicUser: {
 						type: 'object',
 						required: ['id', 'name', 'createdAt'],
@@ -466,6 +516,7 @@ defineRouteMeta({
 							createdAt: { type: 'string', format: 'date-time' },
 						},
 					},
+					// Errors
 					Error: {
 						type: 'object',
 						required: ['statusCode', 'statusMessage'],
@@ -615,14 +666,9 @@ export default defineEventHandler(async (event) => {
 				)
 			: undefined
 
-	const readable = viewerId
-		? query.visibility?.length
-			? or(
-					eq(notes.userId, viewerId),
-					and(ne(notes.userId, viewerId), ne(notes.visibility, noteVisibility.private)),
-				)
-			: eq(notes.userId, viewerId)
-		: eq(notes.visibility, noteVisibility.public)
+	const readable = readableNoteCondition(viewerId, {
+		includeOthers: Boolean(query.visibility?.length),
+	})
 
 	// The untagged inbox is the triage queue: a deferred note belongs to the later tab.
 	const defaultStatuses = query.noTags
@@ -712,27 +758,7 @@ export default defineEventHandler(async (event) => {
 	])
 
 	const page = rows.slice(0, query.limit)
-	const tagRows = page.length
-		? await db
-				.select({ noteId: noteTags.noteId, tagId: noteTags.tagId })
-				.from(noteTags)
-				.where(
-					inArray(
-						noteTags.noteId,
-						page.map((row) => row.id),
-					),
-				)
-		: []
-	const tagIdsByNote = new Map<string, string[]>()
-	for (const row of tagRows) {
-		const list = tagIdsByNote.get(row.noteId)
-		if (list) list.push(row.tagId)
-		else tagIdsByNote.set(row.noteId, [row.tagId])
-	}
-	const items = page.map((row) => ({
-		...row,
-		tagIds: tagIdsByNote.get(row.id) ?? [],
-	}))
+	const items = await notesWithRelations(page)
 	const last = items[items.length - 1]
 	return {
 		items,

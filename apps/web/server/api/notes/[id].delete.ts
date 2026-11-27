@@ -1,7 +1,10 @@
-import { db } from '#server/utils/db'
-import { noteTags, notes } from '#server/db/schemas'
-import { requireUser } from '#server/utils/session'
 import { and, eq } from 'drizzle-orm'
+import { attachments, noteTags, notes } from '#server/db/schemas'
+import { attachmentStorageKeysForNote, deleteStoredObjects } from '#server/utils/attachments'
+import { db } from '#server/utils/db'
+import { findOwnedNote } from '#server/utils/notes'
+import { requireUser } from '#server/utils/session'
+import { requireObjectStorageConfig } from '#server/utils/storage'
 
 defineRouteMeta({
 	openAPI: {
@@ -48,17 +51,15 @@ export default defineEventHandler(async (event) => {
 	const id = getRouterParam(event, 'id')
 	if (!id) throw createError({ statusCode: 400, statusMessage: 'Validation failed' })
 
-	const existing = await db
-		.select({ id: notes.id })
-		.from(notes)
-		.where(and(eq(notes.id, id), eq(notes.userId, user.id)))
-		.limit(1)
-	if (!existing.length) throw createError({ statusCode: 404, statusMessage: 'Note not found' })
+	await findOwnedNote(id, user.id, true)
 
+	const storageKeys = await attachmentStorageKeysForNote(id)
 	await db.batch([
 		db.delete(noteTags).where(eq(noteTags.noteId, id)),
+		db.delete(attachments).where(eq(attachments.noteId, id)),
 		db.delete(notes).where(and(eq(notes.id, id), eq(notes.userId, user.id))),
 	])
 
+	await deleteStoredObjects(requireObjectStorageConfig(useRuntimeConfig(event).s3), storageKeys)
 	return { id }
 })

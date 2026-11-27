@@ -1,9 +1,10 @@
 import type { ObjectStorageConfig } from '#server/utils/storage'
 import type { NoteAttachment } from '#shared/types/attachment'
+import type { BatchItem } from 'drizzle-orm/batch'
+import { and, asc, eq, getColumns, inArray, isNull } from 'drizzle-orm'
 import { attachments } from '#server/db/schemas'
 import { db } from '#server/utils/db'
 import { deleteObject, requireObjectStorageConfig } from '#server/utils/storage'
-import { and, asc, eq, getColumns, inArray } from 'drizzle-orm'
 
 const { storageKey: _storageKey, ...columns } = getColumns(attachments)
 export const attachmentColumns = columns
@@ -42,19 +43,26 @@ export async function attachmentStorageKeysForNote(noteId: string) {
 		.where(eq(attachments.noteId, noteId))
 }
 
-async function assertOwnedUnattached(userId: string, attachmentIds: string[]) {
+async function assertOwnedAttachable(userId: string, attachmentIds: string[], noteId?: string) {
 	const rows = await db
 		.select({ id: attachments.id, noteId: attachments.noteId })
 		.from(attachments)
 		.where(and(eq(attachments.userId, userId), inArray(attachments.id, attachmentIds)))
-	if (rows.length !== attachmentIds.length || rows.some((row) => row.noteId !== null)) {
+	if (
+		rows.length !== attachmentIds.length ||
+		rows.some((row) => row.noteId !== null && row.noteId !== noteId)
+	) {
 		throw createError({ statusCode: 404, statusMessage: 'Attachment not found' })
 	}
 }
 
-export async function assertAttachable(userId: string, attachmentIds: string[]): Promise<string[]> {
+export async function assertAttachable(
+	userId: string,
+	attachmentIds: string[],
+	noteId?: string,
+): Promise<string[]> {
 	const ids = [...new Set(attachmentIds)]
-	if (ids.length) await assertOwnedUnattached(userId, ids)
+	if (ids.length) await assertOwnedAttachable(userId, ids, noteId)
 	return ids
 }
 
@@ -69,15 +77,26 @@ export function attachAttachments(noteId: string, userId: string, attachmentIds:
 	return db
 		.update(attachments)
 		.set({ noteId })
-		.where(and(eq(attachments.userId, userId), inArray(attachments.id, attachmentIds)))
+		.where(
+			and(
+				eq(attachments.userId, userId),
+				inArray(attachments.id, attachmentIds),
+				isNull(attachments.noteId),
+			),
+		)
 }
 
-export async function syncNoteAttachments(
+export interface NoteAttachmentSyncPlan {
+	statements: BatchItem<'sqlite'>[]
+	removed: { id: string; storageKey: string }[]
+}
+
+export async function planNoteAttachmentSync(
 	noteId: string,
 	userId: string,
 	attachmentIds: string[],
 	storage: ObjectStorageConfig,
-): Promise<NoteAttachment[]> {
+): Promise<NoteAttachmentSyncPlan> {
 	requireObjectStorageConfig(storage)
 	const ids = [...new Set(attachmentIds)]
 	const existing = await db
@@ -88,11 +107,13 @@ export async function syncNoteAttachments(
 	const wanted = new Set(ids)
 	const removed = existing.filter((row) => !wanted.has(row.id))
 	const added = ids.filter((id) => !existingIds.has(id))
-	if (added.length) await assertOwnedUnattached(userId, added)
+	if (added.length) await assertOwnedAttachable(userId, added)
 
-	const attachStatement = added.length ? attachAttachments(noteId, userId, added) : null
-	const removeStatement = removed.length
-		? db.delete(attachments).where(
+	const statements: BatchItem<'sqlite'>[] = []
+	if (added.length) statements.push(attachAttachments(noteId, userId, added))
+	if (removed.length) {
+		statements.push(
+			db.delete(attachments).where(
 				and(
 					eq(attachments.userId, userId),
 					inArray(
@@ -100,16 +121,8 @@ export async function syncNoteAttachments(
 						removed.map((row) => row.id),
 					),
 				),
-			)
-		: null
-	if (attachStatement && removeStatement) {
-		await db.batch([attachStatement, removeStatement])
-	} else if (attachStatement) {
-		await db.batch([attachStatement])
-	} else if (removeStatement) {
-		await db.batch([removeStatement])
+			),
+		)
 	}
-
-	await deleteStoredObjects(storage, removed)
-	return attachmentsForNote(noteId)
+	return { statements, removed }
 }

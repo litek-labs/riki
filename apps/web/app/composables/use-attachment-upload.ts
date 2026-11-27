@@ -1,5 +1,5 @@
-import { attachmentMaxSize } from '#shared/types/attachment'
 import type { AttachmentUpload, NoteAttachment } from '#shared/types/attachment'
+import { attachmentMaxSize } from '#shared/types/attachment'
 import { uploadToStorage } from '~/utils/upload'
 
 export function useAttachmentUpload() {
@@ -16,11 +16,18 @@ export function useAttachmentUpload() {
 		uploading.value++
 		try {
 			const contentType = file.type || 'application/octet-stream'
-			const result = await uploadToStorage<AttachmentUpload>('/api/attachments', file, {
-				filename,
-				contentType,
-				size: file.size,
-			})
+			const result = await uploadToStorage<AttachmentUpload>(
+				'/api/attachments',
+				file,
+				{
+					filename,
+					contentType,
+					size: file.size,
+				},
+				async (target) => {
+					await $fetch(`/api/attachments/${target.attachment.id}`, { method: 'DELETE' })
+				},
+			)
 			return result.attachment
 		} catch (error) {
 			toast.add({

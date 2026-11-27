@@ -147,16 +147,16 @@ function setLink() {
 	const nextTitle = cleanText(title.value, 300)
 	const currentTitle = empty ? '' : editor.state.doc.textBetween(from, to, ' ')
 	const hasLink = editor.isActive('link')
-	let chain = editor.chain().focus()
+	const chain = editor.chain().focus()
 
 	if (!empty && nextTitle && nextTitle !== currentTitle) {
-		chain = chain.insertContentAt({ from, to }, { type: 'text', text: nextTitle })
-		chain = chain.setTextSelection({ from, to: from + nextTitle.length })
+		chain.insertContentAt({ from, to }, { type: 'text', text: nextTitle })
+		chain.setTextSelection({ from, to: from + nextTitle.length })
 	}
-	if (!empty || hasLink) chain = chain.extendMarkRange('link')
-	chain = chain.setLink({ href: target.href })
+	if (!empty || hasLink) chain.extendMarkRange('link')
+	chain.setLink({ href: target.href })
 	if (empty && !hasLink) {
-		chain = chain.insertContent({
+		chain.insertContent({
 			type: 'text',
 			text: nextTitle || target.href,
 			marks: [{ type: 'link', attrs: { href: target.href } }],

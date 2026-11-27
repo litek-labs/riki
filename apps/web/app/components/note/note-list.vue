@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import type { NoteViewItem } from '#shared/types/note'
+import type { NoteColumnMode } from '~/utils/note-columns'
 import { attachmentKindFor } from '#shared/types/attachment'
 import { normalizeNoteImageSource } from '#shared/utils/note-content'
-import type { NoteColumnMode } from '~/utils/note-columns'
 import { resolveNoteColumnLanes } from '~/utils/note-columns'
 
 const props = withDefaults(
@@ -13,7 +13,6 @@ const props = withDefaults(
 		showActions?: boolean
 		actionsMenu?: boolean
 		columns?: NoteColumnMode
-		ready?: Promise<unknown>
 	}>(),
 	{ columns: 'auto' },
 )
@@ -46,7 +45,7 @@ function estimateNoteHeight(note: NoteViewItem, linkPreviews: boolean) {
 	}, 0)
 	const hasPreview = linkPreviews && Object.keys(note.linkPreviews).length > 0
 	const attachmentHeight = note.attachments.reduce((total, attachment) => {
-		const kind = attachmentKindFor(attachment.type)
+		const kind = attachmentKindFor(attachment.contentType)
 		if (kind === 'image') {
 			const source = normalizeNoteImageSource(attachment.url)
 			if (source && note.content.includes(source)) return total
@@ -122,9 +121,6 @@ onMounted(() => {
 })
 
 defineExpose({ scrollToTop, scrollToIndex })
-
-// Makes the component suspend until the page's initial load settles.
-if (props.ready) await props.ready
 </script>
 
 <template>

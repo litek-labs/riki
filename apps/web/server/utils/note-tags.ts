@@ -1,7 +1,7 @@
-import { db } from '#server/utils/db'
-import { noteTags, tags } from '#server/db/schemas'
-import { normalizeTagName } from '#shared/utils/tag'
 import { and, eq, inArray, sql } from 'drizzle-orm'
+import { noteTags, tags } from '#server/db/schemas'
+import { db } from '#server/utils/db'
+import { normalizeTagName } from '#shared/utils/tag'
 
 function dedupeTagNames(tagNames: string[]): string[] {
 	const deduped = new Map<string, string>()
@@ -61,4 +61,19 @@ export async function tagIdsForNote(noteId: string): Promise<string[]> {
 		.from(noteTags)
 		.where(eq(noteTags.noteId, noteId))
 	return rows.map((row) => row.tagId)
+}
+
+export async function tagIdsForNotes(noteIds: string[]): Promise<Map<string, string[]>> {
+	if (!noteIds.length) return new Map()
+	const rows = await db
+		.select({ noteId: noteTags.noteId, tagId: noteTags.tagId })
+		.from(noteTags)
+		.where(inArray(noteTags.noteId, noteIds))
+	const byNote = new Map<string, string[]>()
+	for (const row of rows) {
+		const list = byNote.get(row.noteId)
+		if (list) list.push(row.tagId)
+		else byNote.set(row.noteId, [row.tagId])
+	}
+	return byNote
 }

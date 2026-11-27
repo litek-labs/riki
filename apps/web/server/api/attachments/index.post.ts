@@ -1,10 +1,10 @@
-import { db } from '#server/utils/db'
 import { attachments } from '#server/db/schemas'
 import { attachmentColumns } from '#server/utils/attachments'
+import { db } from '#server/utils/db'
+import { createAttachmentBodySchema } from '#server/utils/request-schemas'
 import { requireUser } from '#server/utils/session'
 import { createObjectUpload, isObjectStorageConfigured } from '#server/utils/storage'
 import { readBodyZod } from '#server/utils/validation'
-import { createAttachmentBodySchema } from '#shared/types/attachment'
 
 defineRouteMeta({
 	openAPI: {
@@ -58,7 +58,7 @@ export default defineEventHandler(async (event) => {
 		.values({
 			userId: user.id,
 			filename: body.filename,
-			type: body.contentType,
+			contentType: body.contentType,
 			size: body.size,
 			storageKey: upload.key,
 			url: upload.url,

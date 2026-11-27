@@ -1,10 +1,10 @@
-import { db } from '#server/utils/db'
+import { and, eq } from 'drizzle-orm'
 import { sidebar } from '#server/db/schemas'
-import { reorderSidebarBodySchema } from '#shared/types/view'
+import { db } from '#server/utils/db'
+import { reorderSidebarBodySchema } from '#server/utils/request-schemas'
 import { requireUser } from '#server/utils/session'
 import { reorderSidebar } from '#server/utils/sidebar'
 import { readBodyZod } from '#server/utils/validation'
-import { and, eq } from 'drizzle-orm'
 
 defineRouteMeta({
 	openAPI: {

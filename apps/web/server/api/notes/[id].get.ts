@@ -1,8 +1,9 @@
-import { db } from '#server/utils/db'
+import { and, eq, getColumns } from 'drizzle-orm'
 import { notes, user } from '#server/db/schemas'
-import { noteStatus, noteVisibility } from '#shared/types/note'
+import { attachmentsForNote } from '#server/utils/attachments'
+import { db } from '#server/utils/db'
+import { readableNoteCondition } from '#server/utils/notes'
 import { requireUser } from '#server/utils/session'
-import { and, eq, getColumns, inArray, ne, or } from 'drizzle-orm'
 
 defineRouteMeta({
 	openAPI: {
@@ -47,19 +48,15 @@ export default defineEventHandler(async (event) => {
 		.where(
 			and(
 				eq(notes.id, id),
-				or(
-					eq(notes.userId, viewer.id),
-					and(
-						inArray(notes.visibility, [noteVisibility.public, noteVisibility.protected]),
-						ne(notes.status, noteStatus.archived),
-					),
-				),
+				readableNoteCondition(viewer.id, {
+					includeOthers: true,
+					excludeArchivedOthers: true,
+				}),
 				eq(user.banned, false),
 			),
 		)
 		.limit(1)
 
 	if (!note) throw createError({ statusCode: 404, statusMessage: 'Note not found' })
-
-	return note
+	return { ...note, attachments: await attachmentsForNote(note.id) }
 })

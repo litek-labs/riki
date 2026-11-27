@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { NoteAttachment } from '#shared/types/attachment'
-import { attachmentKindFor } from '#shared/types/attachment'
 import { tv } from 'tailwind-variants'
+import { attachmentKindFor } from '#shared/types/attachment'
 
 const props = withDefaults(
 	defineProps<{
@@ -41,7 +41,7 @@ function formatSize(size: number) {
 }
 
 function iconFor(attachment: NoteAttachment) {
-	switch (attachmentKindFor(attachment.type)) {
+	switch (attachmentKindFor(attachment.contentType)) {
 		case 'audio':
 			return appConfig.ui.icons.waveform
 		case 'image':
@@ -57,7 +57,7 @@ function iconFor(attachment: NoteAttachment) {
 <template>
 	<div :class="ui.root()">
 		<div v-for="attachment in attachments" :key="attachment.id" :class="ui.item()" @click.stop>
-			<template v-if="attachmentKindFor(attachment.type) === 'audio'">
+			<template v-if="attachmentKindFor(attachment.contentType) === 'audio'">
 				<div class="flex min-w-0 flex-1 flex-col gap-1">
 					<div :class="ui.audioMeta()">
 						<UIcon :name="iconFor(attachment)" class="size-4 shrink-0" />
@@ -69,13 +69,8 @@ function iconFor(attachment: NoteAttachment) {
 					<audio :src="attachment.url" controls preload="metadata" class="h-9 w-full" />
 				</div>
 			</template>
-			<template v-else-if="attachmentKindFor(attachment.type) === 'image'">
-				<a
-					:href="attachment.url"
-					target="_blank"
-					rel="noopener noreferrer"
-					:class="ui.image()"
-				>
+			<template v-else-if="attachmentKindFor(attachment.contentType) === 'image'">
+				<a :href="attachment.url" target="_blank" rel="noopener noreferrer" :class="ui.image()">
 					<img
 						:src="attachment.url"
 						:alt="attachment.filename"
@@ -86,12 +81,7 @@ function iconFor(attachment: NoteAttachment) {
 					/>
 				</a>
 				<div :class="ui.imageBody()">
-					<a
-						:href="attachment.url"
-						target="_blank"
-						rel="noopener noreferrer"
-						:class="ui.link()"
-					>
+					<a :href="attachment.url" target="_blank" rel="noopener noreferrer" :class="ui.link()">
 						{{ attachment.filename }}
 					</a>
 					<span v-if="formatSize(attachment.size)" :class="ui.size()">

@@ -1,16 +1,16 @@
 <script setup lang="ts">
+import type { NoteAttachment } from '#shared/types/attachment'
+import type { Note, NoteVisibility } from '#shared/types/note'
 import type {
 	DropdownMenuItem,
 	EditorCustomHandlers,
 	EditorSuggestionMenuItem,
 	EditorToolbarItem,
 } from '@nuxt/ui'
-import type { Note, NoteVisibility } from '#shared/types/note'
-import type { NoteAttachment } from '#shared/types/attachment'
 import { TaskItem, TaskList } from '@tiptap/extension-list'
 import { LazyNoteSpaceFormModal } from '#components'
-import { noteVisibility, noteVisibilityValues } from '#shared/types/note'
 import { attachmentKindFor } from '#shared/types/attachment'
+import { noteVisibility, noteVisibilityValues } from '#shared/types/note'
 import { normalizeNoteImageSource } from '#shared/utils/note-content'
 import { noteVisibilityMeta } from '~/utils/note-visibility'
 import { tagMention } from '~/utils/tiptap-tag'
@@ -54,7 +54,7 @@ const draftScope = computed(() => draftStore.scopeFor(props.note?.id))
 const baseline = computed(() => props.note?.content ?? '')
 const visibleAttachments = computed(() =>
 	attachments.value.filter((attachment) => {
-		if (attachmentKindFor(attachment.type) !== 'image') return true
+		if (attachmentKindFor(attachment.contentType) !== 'image') return true
 		const source = normalizeNoteImageSource(attachment.url)
 		return !source || !content.value.includes(source)
 	}),
@@ -279,13 +279,7 @@ const submitLabel = computed(() => {
 })
 
 async function handleSend() {
-	if (
-		isEmpty.value ||
-		sending.value ||
-		uploading.value > 0 ||
-		imageUploading.value
-	)
-		return
+	if (isEmpty.value || sending.value || uploading.value > 0 || imageUploading.value) return
 	sending.value = true
 	try {
 		const trimmed = content.value.trim()
