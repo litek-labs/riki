@@ -1,4 +1,5 @@
 import * as z from 'zod'
+import type { NoteAttachment } from './attachment'
 import type { EntityIcon } from './icon'
 import type { LinkPreview } from './link-preview'
 
@@ -6,6 +7,7 @@ export interface Note {
 	id: string
 	content: string
 	linkPreviews: Record<string, LinkPreview>
+	attachments: NoteAttachment[]
 	userId: string
 	spaceId: string | null
 	visibility: NoteVisibility
@@ -78,6 +80,7 @@ export const createNoteBodySchema = z.object({
 		.transform((value) => value ?? null),
 	visibility: z.enum(noteVisibility).default(noteVisibility.private),
 	status: z.enum(noteStatus).default(noteStatus.normal),
+	attachmentIds: z.array(z.string().trim().min(1)).max(50).optional(),
 })
 
 export type CreateNoteInput = z.input<typeof createNoteBodySchema>
@@ -90,13 +93,15 @@ export const updateNoteBodySchema = z
 		visibility: z.enum(noteVisibility).optional(),
 		status: z.enum(noteStatus).optional(),
 		updatedAt: z.number().int().positive().optional(),
+		attachmentIds: z.array(z.string().trim().min(1)).max(50).optional(),
 	})
 	.refine(
 		(body) =>
 			body.content !== undefined ||
 			body.spaceId !== undefined ||
 			body.status !== undefined ||
-			body.visibility !== undefined,
+			body.visibility !== undefined ||
+			body.attachmentIds !== undefined,
 		{
 			message: 'Empty update',
 		},

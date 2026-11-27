@@ -1,20 +1,40 @@
 <script setup lang="ts">
+import type { NoteAttachment } from '#shared/types/attachment'
 import { normalizeNoteImageSource } from '#shared/utils/note-content'
 
 const props = defineProps<{
 	editor: any
 }>()
 
+const emit = defineEmits<{
+	uploaded: [attachment: NoteAttachment]
+}>()
+
 const { t } = useI18n()
 const toast = useToast()
+const { uploading: pendingUploads, uploadAttachment } = useAttachmentUpload()
 
 const open = ref(false)
 const reference = shallowRef<any>()
 const url = ref('')
 const alt = ref('')
 const uploadFile = ref<File | null>(null)
-const uploading = ref(false)
+const uploading = defineModel<boolean>('uploading', { default: false })
 const urlInput = useTemplateRef<any>('urlInput')
+let disposed = false
+
+watch(
+	pendingUploads,
+	(value) => {
+		uploading.value = value > 0
+	},
+	{ flush: 'sync' },
+)
+
+onBeforeUnmount(() => {
+	disposed = true
+	uploading.value = false
+})
 
 function reset() {
 	url.value = ''
@@ -56,35 +76,29 @@ function insertFromUrl() {
 	insertImage(source)
 }
 
+function filenameWithoutExtension(filename: string) {
+	const dot = filename.lastIndexOf('.')
+	return dot > 0 ? filename.slice(0, dot) : filename
+}
+
 async function handleUpload(value: unknown) {
 	if (!(value instanceof File)) return
 	const file = value
-	uploading.value = true
-	try {
-		const contentType = file.type || 'application/octet-stream'
-		const upload = await $fetch<{ uploadUrl: string; url: string }>('/api/uploads', {
-			method: 'POST',
-			body: { filename: file.name, contentType },
-		})
-		const response = await fetch(upload.uploadUrl, {
-			method: 'PUT',
-			body: file,
-			headers: { 'Content-Type': contentType },
-		})
-		if (!response.ok) throw new Error(`Upload failed: ${response.status}`)
-		const source = normalizeNoteImageSource(upload.url)
-		if (!source) throw new Error('Invalid upload URL')
-		insertImage(source, alt.value.trim() || file.name.replace(/\.[^.]+$/, ''))
-	} catch (error) {
+	const attachment = await uploadAttachment(file, file.name)
+	uploadFile.value = null
+	if (disposed || !attachment) return
+
+	const source = normalizeNoteImageSource(attachment.url)
+	if (!source) {
 		toast.add({
 			title: t('note.imageUploadFailed'),
-			description: error instanceof Error ? error.message : undefined,
 			color: 'error',
 		})
-	} finally {
-		uploading.value = false
-		uploadFile.value = null
+		return
 	}
+
+	emit('uploaded', attachment)
+	insertImage(source, alt.value.trim() || filenameWithoutExtension(file.name))
 }
 
 function openAt(position?: number) {

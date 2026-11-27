@@ -71,6 +71,8 @@ export const iconsTheme = {
 	image: 'ph:image',
 	video: 'ph:video',
 	waveform: 'ph:waveform',
+	paperclip: 'ph:paperclip',
+	file: 'ph:file',
 	mapPin: 'ph:map-pin',
 	notePen: 'ph:note-pencil',
 	inbox: 'ph:tray',
