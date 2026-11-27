@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { tv } from 'tailwind-variants'
 import type { LinkPreview, LinkPreviewType } from '#shared/types/link-preview'
+import { tv } from 'tailwind-variants'
 import {
 	hostLabel,
 	linkPreviewMetaLabel,
@@ -59,32 +59,31 @@ const siteLabel = computed(
 )
 
 const card = tv({
-	base: 'flex h-24 overflow-hidden rounded-lg bg-default transition-colors',
+	slots: {
+		root: 'flex h-24 overflow-hidden rounded-lg bg-default transition-colors',
+		media: 'h-full shrink-0 overflow-hidden bg-muted',
+	},
 	variants: {
 		flush: {
 			true: '',
-			false: 'mt-2',
+			false: { root: 'mt-2' },
+		},
+		type: {
+			website: { media: 'aspect-video' },
+			article: { media: 'aspect-video' },
+			book: { media: 'aspect-2/3' },
+			video: { media: 'aspect-video' },
+			audio: { media: 'aspect-square' },
+			music: { media: 'aspect-square' },
+			podcast: { media: 'aspect-square' },
+			tweet: { media: 'aspect-video' },
+			github: { media: 'aspect-2/1' },
 		},
 	},
 	defaultVariants: { flush: false },
 })
 
-const media = tv({
-	base: 'h-full shrink-0 overflow-hidden bg-muted',
-	variants: {
-		type: {
-			website: 'aspect-video',
-			article: 'aspect-video',
-			book: 'aspect-2/3',
-			video: 'aspect-video',
-			audio: 'aspect-square',
-			music: 'aspect-square',
-			podcast: 'aspect-square',
-			tweet: 'aspect-video',
-			github: 'aspect-2/1',
-		},
-	},
-})
+const ui = computed(() => card({ flush: props.flush, type: props.preview.type }))
 
 watch(
 	() => [props.preview.image, props.preview.icon],
@@ -101,10 +100,10 @@ watch(
 		target="_blank"
 		rel="noopener noreferrer"
 		:data-type="preview.type"
-		:class="card({ flush })"
+		:class="ui.root({ flush, type: preview.type })"
 		@click.stop
 	>
-		<div v-if="image" :class="media({ type: preview.type })">
+		<div v-if="image" :class="ui.media({ flush, type: preview.type })">
 			<img
 				:src="image"
 				:alt="preview.imageAlt ?? ''"

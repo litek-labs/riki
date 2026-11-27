@@ -20,6 +20,7 @@ When a task touches a library below, consult its official documentation at the p
 - Icons only via `appConfig.ui.icons` (`app/theme/icons.ts`). Never hardcode icon strings in components.
 - Never use the native `title` attribute in place of a tooltip. Remove `title` from links; use `UTooltip`.
 - Variant classes are computed with `tv` from `tailwind-variants`; never assemble variant class strings in a computed ref.
+- One component gets one `tv` const. Put additional variant groups in that `tv`'s slots and put reusable bare classes in the same slots; do not scatter several `tv` consts through one component.
 - Use Tailwind `aspect-*` utilities for aspect ratios; never set `aspectRatio` inline.
 - Modals only via `useOverlay` (`overlay.create(LazyXxxModal)` + `.open(props)`); dialog components expose a `close` emit. Never mount modal tags statically.
 - A dropdown item that opens a popover must call `event.preventDefault()` in `onSelect`; otherwise the menu closes, restores focus, and immediately dismisses the popover.
@@ -66,11 +67,9 @@ When a task touches a library below, consult its official documentation at the p
 
 ## Loading states
 
-- `NoteList` is the only list renderer; `NoteListSkeleton` is its loading state. Pages wrap `NoteList` in `<Suspense>` and render `NoteListSkeleton` in the fallback; do not extract a feed/loader component around the list.
-- `NoteList` takes an optional `ready` promise and awaits it at the top of `script setup`, so the page's Suspense fallback owns the initial client load. Pages pass `useNoteListReady()`, which is undefined on the server or when the list is already loaded with no pending request, and otherwise resolves when `noteStore.pending` becomes false; it must not start a second request while one is pending.
-- The skeleton must reuse the note card shell: `rounded-xl bg-muted p-1 dark:bg-muted/50`, inner `rounded-lg bg-default p-2`, the same column widths, and the list's `size-full`/`p-2` geometry. Never replace the list with a bare block or drop its padding and scrolling.
+- `NoteList` is the only list renderer; `NoteListSkeleton` is its loading state. Do not wrap `NoteList` in a second `<Suspense>` or give it a `ready` promise; let `loaded` drive the skeleton.
 - `loaded` means a server/fetch page has succeeded, not that cached rows exist. Render the skeleton while `loaded` is false even when local cache already has rows; do not gate it on `notes.length`.
-- NuxtPage already owns a page Suspense. A page-level `await useAsyncData` blocks before the page template, so a layout-level Suspense around the slot cannot show its fallback; keep the boundary inside the page around `NoteList`. Suspense fallback is not SSR-rendered, so signed-out SSR still relies on `loaded` + `NoteListSkeleton`.
+- NuxtPage already owns the page Suspense and awaits the page's `useAsyncData`. A second boundary around `NoteList` whose promise exists only on the client makes SSR render the internal skeleton while the client suspends into the fallback; hydration then leaves the fallback DOM around the list. Keep the single page-level boundary, and make server/client initial fetches symmetric instead of adding a client-only Suspense.
 
 ## Cloudflare
 
@@ -83,6 +82,7 @@ When a task touches a library below, consult its official documentation at the p
 
 - Before writing a helper, check whether the shape already exists. Identical logic in two places is a defect, not a coincidence.
 - `useToast`, `useOverlay` and `$fetch` are the primitives. Do not wrap a framework primitive in a single-purpose helper - a `notifyFailure` that can only report failures is a narrowing, not a reusable abstraction, and it cannot be called from a store because it needs `useI18n`. Call the primitive directly.
+- Prefer a VueUse composable over a hand-rolled browser API (`useOnline`, `useClipboard`, `useLocalStorage`, interval/media helpers). Do not copy-paste its implementation or maintain a narrower duplicate.
 - Extract to `shared/utils/` only when both client and server need it; `app/utils/` is client-only, `server/utils/` is server-only.
 - A helper with one caller and one function stays in that component. Extract only when a second caller or a real domain boundary appears; `app/utils/` is not a dumping ground.
 
@@ -102,13 +102,23 @@ When a task touches a library below, consult its official documentation at the p
 
 ## Server and shared
 
-- `shared/` holds pure zod schemas and types only - no drizzle runtime imports. Enums are const objects plus `keyof typeof`; drizzle enum columns consume pre-exported Values tuples.
+- `shared/` must stay context-free: no Vue, Nitro, `#server` or server-only runtime imports. Drizzle-derived types are allowed; keep schema values and DB code in `server/`. Enums are const objects plus `keyof typeof`; drizzle enum columns consume pre-exported Values tuples.
 - Every handler starts with `const user = await requireUser(event)` (`server/utils/session.ts` → 401). Scope all queries by `userId`; missing and not-owned both return 404 so existence never leaks.
 - `GET /api/notes` is the one anonymous-tolerant handler, because the home timeline doubles as the public feed for signed-out visitors. It resolves the viewer with `getSessionUser` (null, not 401): signed-in users get only their own notes, unless a `visibility` filter widens the set to other people's non-private notes; signed-out visitors only public ones.
 - Validate with `readBodyZod` / `readQueryZod` (`server/utils/validation.ts`, explicit 400). Resolve tag names with `resolveTagIdsForNames` (`server/utils/note-tags.ts`). No silent failures, no inline glue duplication.
+- Nuxt types `$fetch` / `useFetch` responses from server routes; do not add a shared type that only restates an endpoint response, and do not pass a redundant response generic to a literal route (it opts out of inference). A shared type earns its keep only as client state, persistence, or a transformation, or where a dynamic path or generic wrapper defeats inference.
+- Request bodies, queries and headers are inferred only when `experimental.routeTypedFetch` is enabled and the handler declares its contract; this app does not enable it, so server-side validation stays authoritative and the client must not hand-maintain a second request type.
+- Do not add a client compatibility layer for something the server already normalizes. Consume the server's canonical result; a client fallback is only for offline or local-first state the server cannot see.
 - No `db.transaction` on libsql - one `db.batch([...])` per atomic multi-statement write. Order statements defensively (e.g. delete links before notes) instead of relying on FK pragmas.
 - REST: POST returns 201 + `Location` + row; PATCH returns the updated row; DELETE returns `{ id }`. A deleted note is archived via `PATCH { status: 'archived' }`; `DELETE` stays a hard delete.
 - Every endpoint must fit that contract. An endpoint that exists only to serve one client's internal transport is not an API - build that client on the documented routes instead. `POST /api/notes` accepts an optional client-minted `id`, which is what makes a create retryable, and `PATCH /api/notes/:id` takes an optional `updatedAt` for last-write-wins.
+
+## Attachments
+
+- The attachment row is created before the direct PUT, with `noteId` null until attached. A failed PUT must DELETE the row; a closed tab can still leave an orphan, so never assume the table is clean.
+- Attach only owned, unattached rows and keep the `isNull(noteId)` guard. An idempotent note create attaches the requested rows without removing existing ones; note PATCH treats `attachmentIds` as the complete set.
+- Keep note update, tag links and attachment attach/remove in one `db.batch`. Delete stored objects only after the batch; rows are authoritative and storage cleanup is best-effort.
+- Deleting a note deletes its attachment rows and then its storage keys. The attachment MIME column is `contentType`; derive the UI kind with `attachmentKindFor`, and use `attachmentMaxSize` for the 25 MiB limit.
 
 ## Link previews
 

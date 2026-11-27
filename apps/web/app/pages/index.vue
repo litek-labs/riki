@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { builtinView, sidebarKind } from '#shared/types/view'
 import type { ListNotesResponse } from '#shared/types/note'
+import { builtinView, sidebarKind } from '#shared/types/view'
 import { noteQueryFromFilter } from '~/utils/note-query'
 
 definePageMeta({ layout: false })
@@ -58,7 +58,6 @@ const { selectedId } = useNoteListShortcuts(
 )
 
 noteStore.start()
-const notesReady = useNoteListReady()
 
 watch(
 	() => visibleNotes.value[0]?.id,
@@ -71,26 +70,20 @@ watch(
 		<template #header-actions>
 			<NoteLibraryMenu />
 		</template>
-		<Suspense>
-			<NoteList
-				ref="noteList"
-				:notes="visibleNotes"
-				:selected-id="selectedId"
-				:loaded="noteStore.loaded"
-				:columns="noteColumnMode"
-				:ready="notesReady"
-				show-actions
-				actions-menu
-				@select="openEditor"
-				@load-more="noteStore.loadMore()"
-			>
-				<template #empty>
-					<NoteEmptyState />
-				</template>
-			</NoteList>
-			<template #fallback>
-				<NoteListSkeleton :columns="noteColumnMode" />
+		<NoteList
+			ref="noteList"
+			:notes="visibleNotes"
+			:selected-id="selectedId"
+			:loaded="noteStore.loaded"
+			:columns="noteColumnMode"
+			show-actions
+			actions-menu
+			@select="openEditor"
+			@load-more="noteStore.loadMore()"
+		>
+			<template #empty>
+				<NoteEmptyState />
 			</template>
-		</Suspense>
+		</NoteList>
 	</NuxtLayout>
 </template>

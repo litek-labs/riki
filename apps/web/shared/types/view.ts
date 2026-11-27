@@ -1,7 +1,6 @@
+import type { EntityIcon } from './icon'
 import * as z from 'zod'
 import { noteStatus, noteVisibility } from './note'
-import { defaultViewIcon, entityIconSchema } from './icon'
-import type { EntityIcon } from './icon'
 
 export interface View {
 	id: string
@@ -76,28 +75,3 @@ export const viewFilterSchema = z.object({
 	q: z.string().trim().min(1).optional(),
 })
 export type ViewFilter = z.infer<typeof viewFilterSchema>
-
-export const createViewBodySchema = z.object({
-	name: z.string().trim().min(1).max(64),
-	icon: entityIconSchema.default(defaultViewIcon),
-	filter: viewFilterSchema.default({}),
-})
-export type CreateViewBody = z.output<typeof createViewBodySchema>
-
-export const updateViewBodySchema = z.object({
-	name: z.string().trim().min(1).max(64).optional(),
-	icon: entityIconSchema.optional(),
-	filter: viewFilterSchema.optional(),
-})
-export type UpdateViewBody = z.output<typeof updateViewBodySchema>
-
-export const pinSidebarBodySchema = z.object({
-	kind: z.enum(sidebarKind),
-	targetId: z.string().trim().min(1),
-})
-export type PinSidebarBody = z.infer<typeof pinSidebarBodySchema>
-
-export const reorderSidebarBodySchema = z.object({
-	position: z.number().int().min(0),
-})
-export type ReorderSidebarBody = z.infer<typeof reorderSidebarBodySchema>

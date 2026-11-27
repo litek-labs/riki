@@ -1,8 +1,8 @@
 <script setup lang="ts">
+import type { ListNotesResponse, NoteInbox } from '#shared/types/note'
 import type { NavigationMenuItem } from '@nuxt/ui'
 import type { LocationQueryRaw } from 'vue-router'
 import { noteInbox } from '#shared/types/note'
-import type { ListNotesResponse, NoteInbox } from '#shared/types/note'
 import { noteQueryFromFilter } from '~/utils/note-query'
 
 definePageMeta({ layout: false })
@@ -43,7 +43,6 @@ function isInboxTab(value: unknown): value is NoteInbox {
 }
 
 const inbox = ref<NoteInbox>(isInboxTab(route.query.tab) ? route.query.tab : noteInbox.unassigned)
-const notesReady = inbox.value === noteInbox.review ? undefined : useNoteListReady()
 
 const tabs = computed<NavigationMenuItem[]>(() => {
 	const items: NavigationMenuItem[] = [
@@ -147,25 +146,20 @@ if (initialNotes.value) noteStore.hydrate(initialNotes.value)
 				<UEmpty variant="naked" :icon="appConfig.ui.icons.note" :title="$t('inbox.emptyTitle')" />
 			</template>
 		</NoteList>
-		<Suspense v-else>
-			<NoteList
-				ref="noteList"
-				:notes="visibleNotes"
-				:selected-id="selectedId"
-				:loaded="noteStore.loaded"
-				columns="single"
-				:ready="notesReady"
-				show-actions
-				@select="openEditor"
-				@load-more="noteStore.loadMore()"
-			>
-				<template #empty>
-					<UEmpty variant="naked" :icon="appConfig.ui.icons.note" :title="$t('inbox.emptyTitle')" />
-				</template>
-			</NoteList>
-			<template #fallback>
-				<NoteListSkeleton columns="single" />
+		<NoteList
+			v-else
+			ref="noteList"
+			:notes="visibleNotes"
+			:selected-id="selectedId"
+			:loaded="noteStore.loaded"
+			columns="single"
+			show-actions
+			@select="openEditor"
+			@load-more="noteStore.loadMore()"
+		>
+			<template #empty>
+				<UEmpty variant="naked" :icon="appConfig.ui.icons.note" :title="$t('inbox.emptyTitle')" />
 			</template>
-		</Suspense>
+		</NoteList>
 	</NuxtLayout>
 </template>

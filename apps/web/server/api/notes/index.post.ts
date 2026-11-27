@@ -1,13 +1,15 @@
+import { eq } from 'drizzle-orm'
+import { notes } from '#server/db/schemas'
+import { assertAttachable, attachAttachments } from '#server/utils/attachments'
 import { db } from '#server/utils/db'
-import { notes, spaces } from '#server/db/schemas'
-import { createNoteBodySchema } from '#shared/types/note'
 import { resolveNoteLinkPreviews } from '#server/utils/note-preview'
-import { resolveTagIdsForNames, tagIdsForNote, tagLinkInserts } from '#server/utils/note-tags'
+import { resolveTagIdsForNames, tagLinkInserts } from '#server/utils/note-tags'
+import { assertOwnedSpace, findOwnedNote, noteWithRelations } from '#server/utils/notes'
 import { requireUser } from '#server/utils/session'
 import { readBodyZod } from '#server/utils/validation'
+import { createNoteBodySchema } from '#shared/types/note'
 import { newId } from '#shared/utils/id'
 import { extractTagNames } from '#shared/utils/tag'
-import { and, eq } from 'drizzle-orm'
 
 defineRouteMeta({
 	openAPI: {
@@ -51,24 +53,19 @@ export default defineEventHandler(async (event) => {
 	const user = await requireUser(event)
 	const body = await readBodyZod(event, createNoteBodySchema)
 
-	if (body.spaceId) {
-		const [owned] = await db
-			.select({ id: spaces.id })
-			.from(spaces)
-			.where(and(eq(spaces.id, body.spaceId), eq(spaces.userId, user.id)))
-			.limit(1)
-		if (!owned) throw createError({ statusCode: 404, statusMessage: 'Space not found' })
-	}
+	if (body.spaceId) await assertOwnedSpace(user.id, body.spaceId)
 
 	// A client-minted id makes this retryable. Ownership first, so an id belonging
 	// to someone else is indistinguishable from one that does not exist.
 	if (body.id) {
-		const [existing] = await db
-			.select()
-			.from(notes)
-			.where(and(eq(notes.id, body.id), eq(notes.userId, user.id)))
-			.limit(1)
-		if (existing) return { ...existing, tagIds: await tagIdsForNote(body.id) }
+		const existing = await findOwnedNote(body.id, user.id)
+		if (existing) {
+			if (body.attachmentIds?.length) {
+				const ids = await assertAttachable(user.id, body.attachmentIds, existing.id)
+				await db.batch([attachAttachments(existing.id, user.id, ids)])
+			}
+			return noteWithRelations(existing)
+		}
 		const [foreign] = await db
 			.select({ id: notes.id })
 			.from(notes)
@@ -78,9 +75,10 @@ export default defineEventHandler(async (event) => {
 	}
 
 	const noteId = body.id ?? newId()
-	const [tagIds, linkPreviews] = await Promise.all([
+	const [tagIds, linkPreviews, attachmentIds] = await Promise.all([
 		resolveTagIdsForNames(user.id, extractTagNames(body.content)),
 		resolveNoteLinkPreviews(body.content),
+		body.attachmentIds ? assertAttachable(user.id, body.attachmentIds) : [],
 	])
 
 	const [noteRows] = await db.batch([
@@ -97,9 +95,10 @@ export default defineEventHandler(async (event) => {
 			})
 			.returning(),
 		...tagLinkInserts(noteId, tagIds),
+		...(attachmentIds.length ? [attachAttachments(noteId, user.id, attachmentIds)] : []),
 	])
 
 	setResponseStatus(event, 201)
 	setResponseHeader(event, 'Location', `/api/notes/${noteId}`)
-	return { ...noteRows[0], tagIds }
+	return noteWithRelations(noteRows[0]!, { tagIds })
 })

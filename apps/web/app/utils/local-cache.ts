@@ -2,7 +2,7 @@ const PREFIX = 'riki'
 
 export const localKeys = {
 	notes: `${PREFIX}.notes`,
-	notesCursor: `${PREFIX}.notes.cursor.v2`,
+	notesCursor: `${PREFIX}.notes.cursor`,
 	outbox: `${PREFIX}.outbox`,
 	review: `${PREFIX}.review`,
 	drafts: `${PREFIX}.drafts`,

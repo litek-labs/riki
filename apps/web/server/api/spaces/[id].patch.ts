@@ -1,9 +1,9 @@
-import { db } from '#server/utils/db'
+import { and, eq } from 'drizzle-orm'
 import { spaces } from '#server/db/schemas'
-import { updateSpaceBodySchema } from '#shared/types/space'
+import { db } from '#server/utils/db'
+import { updateSpaceBodySchema } from '#server/utils/request-schemas'
 import { requireUser } from '#server/utils/session'
 import { readBodyZod } from '#server/utils/validation'
-import { and, eq } from 'drizzle-orm'
 
 defineRouteMeta({
 	openAPI: {

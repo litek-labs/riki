@@ -1,10 +1,11 @@
-import { db } from '#server/utils/db'
-import { noteTags, notes, user } from '#server/db/schemas'
-import { noteStatus } from '#shared/types/note'
-import { requireUser } from '#server/utils/session'
-import { readQueryZod } from '#server/utils/validation'
 import { and, eq, getColumns, inArray, sql } from 'drizzle-orm'
 import { z } from 'zod'
+import { notes, user } from '#server/db/schemas'
+import { db } from '#server/utils/db'
+import { notesWithRelations } from '#server/utils/notes'
+import { requireUser } from '#server/utils/session'
+import { readQueryZod } from '#server/utils/validation'
+import { noteStatus } from '#shared/types/note'
 
 defineRouteMeta({
 	openAPI: {
@@ -63,29 +64,7 @@ export default defineEventHandler(async (event) => {
 		.orderBy(sql`random()`)
 		.limit(query.limit)
 
-	const tagRows = rows.length
-		? await db
-				.select({ noteId: noteTags.noteId, tagId: noteTags.tagId })
-				.from(noteTags)
-				.where(
-					inArray(
-						noteTags.noteId,
-						rows.map((row) => row.id),
-					),
-				)
-		: []
-
-	const tagIdsByNote = new Map<string, string[]>()
-	for (const row of tagRows) {
-		const list = tagIdsByNote.get(row.noteId)
-		if (list) list.push(row.tagId)
-		else tagIdsByNote.set(row.noteId, [row.tagId])
-	}
-
-	const items = rows.map((row) => ({
-		...row,
-		tagIds: tagIdsByNote.get(row.id) ?? [],
-	}))
+	const items = await notesWithRelations(rows)
 
 	return {
 		items,

@@ -1,6 +1,10 @@
 <script setup lang="ts">
+import type { LinkPreview, LinkPreviewSource } from '#shared/types/link-preview'
+import type { NoteStatus, NoteViewItem } from '#shared/types/note'
+import type { NoteContentPlan } from '#shared/utils/note-content'
 import type { ContextMenuItem } from '@nuxt/ui'
 import type { Slots } from 'vue'
+import type { NoteViewShortcutId } from '~/utils/shortcuts'
 import { defineComarkPlugin } from '@comark/nuxt/parse'
 import { tv } from 'tailwind-variants'
 import { h } from 'vue'
@@ -13,22 +17,18 @@ import {
 	NoteTag,
 	NoteTaskCheckbox,
 } from '#components'
-import { noteStatus, noteVisibility } from '#shared/types/note'
-import type { LinkPreview, LinkPreviewSource } from '#shared/types/link-preview'
-import type { NoteStatus, NoteViewItem } from '#shared/types/note'
 import { attachmentKindFor } from '#shared/types/attachment'
-import { toggleTaskItem } from '~/utils/note-tasks'
+import { noteStatus, noteVisibility } from '#shared/types/note'
 import { createFallbackLinkPreview, isLinkPreviewUrlBlocked } from '#shared/utils/link-preview'
 import {
 	normalizeNoteImageSource,
 	planNoteContent,
 	planNoteImages,
 } from '#shared/utils/note-content'
-import type { NoteContentPlan } from '#shared/utils/note-content'
 import { tagPlugin } from '~/utils/comark-tag'
 import { noteLinkPreviewsKey } from '~/utils/note-render-context'
+import { toggleTaskItem } from '~/utils/note-tasks'
 import { eventToShortcut } from '~/utils/shortcuts'
-import type { NoteViewShortcutId } from '~/utils/shortcuts'
 
 const props = defineProps<{
 	note: NoteViewItem
@@ -291,7 +291,6 @@ const shortcutActions = computed<NoteAction[]>(() =>
 )
 
 const cardEl = useTemplateRef<HTMLElement>('cardEl')
-
 const contentEl = useTemplateRef<HTMLElement>('content')
 const { height: contentHeight } = useElementSize(contentEl)
 const isLongNote = computed(() => contentHeight.value > 500)
@@ -443,7 +442,7 @@ const suppressedImages = computed(() => new Set(galleryImages.value.map((image) 
 const inlineImageSources = computed(() => new Set(noteImages.value.map((image) => image.src)))
 const visibleAttachments = computed(() =>
 	props.note.attachments.filter((attachment) => {
-		if (attachmentKindFor(attachment.type) !== 'image') return true
+		if (attachmentKindFor(attachment.contentType) !== 'image') return true
 		const source = normalizeNoteImageSource(attachment.url)
 		return !source || !inlineImageSources.value.has(source)
 	}),
@@ -554,12 +553,7 @@ const showUpdatedAt = computed(() => props.note.updatedAt !== props.note.created
 		:content="{ onCloseAutoFocus: onContextCloseAutoFocus }"
 		@update:open="onContextOpen"
 	>
-		<div
-			ref="cardEl"
-			tabindex="-1"
-			:class="ui.root()"
-			@click="onSelect"
-		>
+		<div ref="cardEl" tabindex="-1" :class="ui.root()" @click="onSelect">
 			<article :class="ui.article()">
 				<div :class="ui.contentWrapper()">
 					<div ref="content" class="flow-root">

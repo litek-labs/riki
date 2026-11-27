@@ -5,6 +5,16 @@
 	"semi": false,
 	"singleQuote": true,
 	"jsxSingleQuote": true,
+	"sortImports": {
+		"customGroups": [
+			{ "groupName": "types", "modifiers": ["type"] },
+			{ "groupName": "hashes", "elementNamePattern": ["#*"] },
+			{ "groupName": "tildes", "elementNamePattern": ["~*"] },
+			{ "groupName": "relatives", "elementNamePattern": ["./*"] }
+		],
+		"groups": ["types", "external", "hashes", "tildes", "relatives", "unknown"],
+		"newlinesBetween": false
+	},
 	"sortTailwindcss": {
 		"stylesheet": "./apps/web/app/assets/css/main.css",
 		"functions": ["clsx", "cn"],

@@ -1,9 +1,9 @@
-import { db } from '#server/utils/db'
+import { asc, eq, sql } from 'drizzle-orm'
 import { sidebar } from '#server/db/schemas'
-import { pinSidebarBodySchema } from '#shared/types/view'
+import { db } from '#server/utils/db'
+import { pinSidebarBodySchema } from '#server/utils/request-schemas'
 import { requireUser } from '#server/utils/session'
 import { readBodyZod } from '#server/utils/validation'
-import { asc, eq, sql } from 'drizzle-orm'
 
 defineRouteMeta({
 	openAPI: {

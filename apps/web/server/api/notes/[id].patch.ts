@@ -1,12 +1,19 @@
+import type { BatchItem } from 'drizzle-orm/batch'
+import { and, eq } from 'drizzle-orm'
+import { noteTags, notes } from '#server/db/schemas'
+import {
+	attachmentsForNote,
+	deleteStoredObjects,
+	planNoteAttachmentSync,
+} from '#server/utils/attachments'
 import { db } from '#server/utils/db'
-import { noteTags, notes, spaces } from '#server/db/schemas'
-import { updateNoteBodySchema } from '#shared/types/note'
 import { resolveNoteLinkPreviews } from '#server/utils/note-preview'
-import { resolveTagIdsForNames, tagIdsForNote, tagLinkInserts } from '#server/utils/note-tags'
+import { resolveTagIdsForNames, tagLinkInserts } from '#server/utils/note-tags'
+import { assertOwnedSpace, findOwnedNote, noteWithRelations } from '#server/utils/notes'
 import { requireUser } from '#server/utils/session'
 import { readBodyZod } from '#server/utils/validation'
+import { updateNoteBodySchema } from '#shared/types/note'
 import { extractTagNames } from '#shared/utils/tag'
-import { and, eq } from 'drizzle-orm'
 
 defineRouteMeta({
 	openAPI: {
@@ -60,21 +67,9 @@ export default defineEventHandler(async (event) => {
 
 	const body = await readBodyZod(event, updateNoteBodySchema)
 
-	if (body.spaceId) {
-		const [owned] = await db
-			.select({ id: spaces.id })
-			.from(spaces)
-			.where(and(eq(spaces.id, body.spaceId), eq(spaces.userId, user.id)))
-			.limit(1)
-		if (!owned) throw createError({ statusCode: 404, statusMessage: 'Space not found' })
-	}
+	if (body.spaceId) await assertOwnedSpace(user.id, body.spaceId)
 
-	const [current] = await db
-		.select()
-		.from(notes)
-		.where(and(eq(notes.id, id), eq(notes.userId, user.id)))
-		.limit(1)
-	if (!current) throw createError({ statusCode: 404, statusMessage: 'Note not found' })
+	const current = await findOwnedNote(id, user.id, true)
 
 	// Last-write-wins. The client stamp is clamped to server time, so a device
 	// with a wrong clock cannot pin a note in the future: the sync point advances
@@ -83,38 +78,53 @@ export default defineEventHandler(async (event) => {
 	// the winning row so the caller converges instead of retrying forever.
 	if (body.updatedAt !== undefined) {
 		const stamp = Math.min(body.updatedAt, Date.now())
-		if (stamp <= current.updatedAt.getTime()) {
-			return { ...current, tagIds: await tagIdsForNote(id) }
-		}
+		if (stamp <= current.updatedAt.getTime()) return noteWithRelations(current)
 	}
 
 	const linkPreviews =
 		body.content !== undefined && body.content !== current.content
-			? await resolveNoteLinkPreviews(body.content, current.linkPreviews ?? {}, current.content)
+			? await resolveNoteLinkPreviews(body.content, current.linkPreviews, current.content)
 			: undefined
 
-	const [updated] = await db
-		.update(notes)
-		.set({
-			...(body.content !== undefined && { content: body.content }),
-			...(linkPreviews !== undefined && { linkPreviews }),
-			...(body.spaceId !== undefined && { spaceId: body.spaceId }),
-			...(body.status !== undefined && { status: body.status }),
-			...(body.visibility !== undefined && { visibility: body.visibility }),
-			...(body.updatedAt !== undefined && {
-				updatedAt: new Date(Math.min(body.updatedAt, Date.now())),
-			}),
-		})
-		.where(and(eq(notes.id, id), eq(notes.userId, user.id)))
-		.returning()
+	const storage = useRuntimeConfig(event).s3
+	const attachmentPlan =
+		body.attachmentIds !== undefined
+			? await planNoteAttachmentSync(id, user.id, body.attachmentIds, storage)
+			: undefined
 
-	if (body.content !== undefined && body.content !== current.content) {
-		const tagIds = await resolveTagIdsForNames(user.id, extractTagNames(body.content))
-		await db.batch([
-			db.delete(noteTags).where(eq(noteTags.noteId, id)),
-			...tagLinkInserts(id, tagIds),
-		])
-	}
+	const nextContent =
+		body.content !== undefined && body.content !== current.content ? body.content : undefined
+	const tagIds =
+		nextContent !== undefined
+			? await resolveTagIdsForNames(user.id, extractTagNames(nextContent))
+			: undefined
+	const tagStatements: BatchItem<'sqlite'>[] = tagIds
+		? [db.delete(noteTags).where(eq(noteTags.noteId, id)), ...tagLinkInserts(id, tagIds)]
+		: []
 
-	return { ...updated, tagIds: await tagIdsForNote(id) }
+	const results = await db.batch([
+		db
+			.update(notes)
+			.set({
+				...(body.content !== undefined && { content: body.content }),
+				...(linkPreviews !== undefined && { linkPreviews }),
+				...(body.spaceId !== undefined && { spaceId: body.spaceId }),
+				...(body.status !== undefined && { status: body.status }),
+				...(body.visibility !== undefined && { visibility: body.visibility }),
+				...(body.attachmentIds !== undefined && { updatedAt: new Date() }),
+				...(body.updatedAt !== undefined && {
+					updatedAt: new Date(Math.min(body.updatedAt, Date.now())),
+				}),
+			})
+			.where(and(eq(notes.id, id), eq(notes.userId, user.id)))
+			.returning(),
+		...tagStatements,
+		...(attachmentPlan?.statements ?? []),
+	])
+	const [updated] = results[0] as (typeof notes.$inferSelect)[]
+
+	if (attachmentPlan) await deleteStoredObjects(storage, attachmentPlan.removed)
+	const attachments = attachmentPlan ? await attachmentsForNote(id) : undefined
+
+	return noteWithRelations(updated!, { tagIds, attachments })
 })

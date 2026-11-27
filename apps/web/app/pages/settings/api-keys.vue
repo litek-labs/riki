@@ -10,6 +10,7 @@ const { t, locale } = useI18n()
 const toast = useToast()
 const appConfig = useAppConfig()
 const authClient = useAuth()
+const { copy } = useClipboard()
 
 const keys = ref<ApiKeyItem[]>([])
 const loading = ref(true)
@@ -220,7 +221,7 @@ async function remove() {
 async function copyCreated() {
 	if (!createdKey.value) return false
 	try {
-		await navigator.clipboard.writeText(createdKey.value)
+		await copy(createdKey.value)
 	} catch {
 		toast.add({
 			title: t('common.actionFailed', { action: t('common.copy') }),

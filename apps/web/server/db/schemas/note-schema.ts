@@ -1,17 +1,17 @@
+import type { LinkPreview } from '#shared/types/link-preview'
+import type { ViewFilter } from '#shared/types/view'
 import { defineRelationsPart, sql } from 'drizzle-orm'
 import { sqliteTable, text, integer, index, primaryKey, uniqueIndex } from 'drizzle-orm/sqlite-core'
 import { user } from './auth-schema'
-import { newId } from '#shared/utils/id'
-import type { LinkPreview } from '#shared/types/link-preview'
-import type { ViewFilter } from '#shared/types/view'
-import { sidebarKindValues } from '#shared/types/view'
+import { defaultSpaceIcon, defaultViewIcon, entityIconValues } from '#shared/types/icon'
 import {
 	noteStatus,
 	noteStatusValues,
 	noteVisibility,
 	noteVisibilityValues,
 } from '#shared/types/note'
-import { defaultSpaceIcon, defaultViewIcon, entityIconValues } from '#shared/types/icon'
+import { sidebarKindValues } from '#shared/types/view'
+import { newId } from '#shared/utils/id'
 
 export const notes = sqliteTable(
 	'notes',
@@ -58,7 +58,7 @@ export const attachments = sqliteTable(
 			.notNull()
 			.references(() => user.id, { onDelete: 'cascade' }),
 		filename: text('filename').notNull(),
-		type: text('type').notNull(),
+		contentType: text('content_type').notNull(),
 		size: integer('size').notNull().default(0),
 		storageKey: text('storage_key').notNull(),
 		url: text('url').notNull(),
