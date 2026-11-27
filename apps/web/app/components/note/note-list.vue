@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import type { NoteViewItem } from '#shared/types/note'
+import { attachmentKindFor } from '#shared/types/attachment'
+import { normalizeNoteImageSource } from '#shared/utils/note-content'
 import type { NoteColumnMode } from '~/utils/note-columns'
 import { resolveNoteColumnLanes } from '~/utils/note-columns'
 
@@ -42,8 +44,21 @@ function estimateNoteHeight(note: NoteViewItem, linkPreviews: boolean) {
 	const lines = note.content.split('\n').reduce((total, line) => {
 		return total + Math.max(1, Math.ceil(line.length / CHARS_PER_LINE))
 	}, 0)
-	const hasPreview = linkPreviews && Object.keys(note.linkPreviews ?? {}).length > 0
-	return 96 + Math.min(MAX_CONTENT_HEIGHT, lines * LINE_HEIGHT) + (hasPreview ? PREVIEW_HEIGHT : 0)
+	const hasPreview = linkPreviews && Object.keys(note.linkPreviews).length > 0
+	const attachmentHeight = note.attachments.reduce((total, attachment) => {
+		const kind = attachmentKindFor(attachment.type)
+		if (kind === 'image') {
+			const source = normalizeNoteImageSource(attachment.url)
+			if (source && note.content.includes(source)) return total
+		}
+		return total + (kind === 'audio' ? 64 : 48)
+	}, 0)
+	return (
+		96 +
+		Math.min(MAX_CONTENT_HEIGHT, lines * LINE_HEIGHT) +
+		attachmentHeight +
+		(hasPreview ? PREVIEW_HEIGHT : 0)
+	)
 }
 
 const { width: listWidth } = useElementSize(() => scrollArea.value?.$el)

@@ -47,6 +47,35 @@ export const notes = sqliteTable(
 	],
 )
 
+export const attachments = sqliteTable(
+	'attachments',
+	{
+		id: text('id')
+			.primaryKey()
+			.$defaultFn(() => newId()),
+		noteId: text('note_id').references(() => notes.id, { onDelete: 'cascade' }),
+		userId: text('user_id')
+			.notNull()
+			.references(() => user.id, { onDelete: 'cascade' }),
+		filename: text('filename').notNull(),
+		type: text('type').notNull(),
+		size: integer('size').notNull().default(0),
+		storageKey: text('storage_key').notNull(),
+		url: text('url').notNull(),
+		createdAt: integer('created_at', { mode: 'timestamp_ms' })
+			.default(sql`(cast(unixepoch('subsecond') * 1000 as integer))`)
+			.notNull(),
+		updatedAt: integer('updated_at', { mode: 'timestamp_ms' })
+			.default(sql`(cast(unixepoch('subsecond') * 1000 as integer))`)
+			.$onUpdate(() => new Date())
+			.notNull(),
+	},
+	(table) => [
+		index('attachments_noteId_idx').on(table.noteId),
+		index('attachments_userId_idx').on(table.userId),
+	],
+)
+
 export const spaces = sqliteTable(
 	'spaces',
 	{
@@ -161,7 +190,7 @@ export const sidebar = sqliteTable(
 )
 
 export const appRelations = defineRelationsPart(
-	{ user, spaces, tags, noteTags, notes, views, sidebar },
+	{ user, spaces, tags, noteTags, notes, views, sidebar, attachments },
 	(r) => ({
 		user: {
 			spaces: r.many.spaces({
@@ -171,6 +200,10 @@ export const appRelations = defineRelationsPart(
 			notes: r.many.notes({
 				from: r.user.id,
 				to: r.notes.userId,
+			}),
+			attachments: r.many.attachments({
+				from: r.user.id,
+				to: r.attachments.userId,
 			}),
 			tags: r.many.tags({
 				from: r.user.id,
@@ -219,6 +252,20 @@ export const appRelations = defineRelationsPart(
 			tags: r.many.tags({
 				from: r.noteTags.noteId,
 				to: r.tags.id,
+			}),
+			attachments: r.many.attachments({
+				from: r.notes.id,
+				to: r.attachments.noteId,
+			}),
+		},
+		attachment: {
+			user: r.one.user({
+				from: r.attachments.userId,
+				to: r.user.id,
+			}),
+			note: r.one.notes({
+				from: r.attachments.noteId,
+				to: r.notes.id,
 			}),
 		},
 		tag: {

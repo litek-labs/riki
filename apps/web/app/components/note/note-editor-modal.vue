@@ -1,14 +1,17 @@
 <script setup lang="ts">
-import { LazyNoteSpaceFormModal } from '#components'
-import { noteVisibility, noteVisibilityValues } from '#shared/types/note'
-import type { Note, NoteVisibility } from '#shared/types/note'
 import type {
 	DropdownMenuItem,
 	EditorCustomHandlers,
 	EditorSuggestionMenuItem,
 	EditorToolbarItem,
 } from '@nuxt/ui'
+import type { Note, NoteVisibility } from '#shared/types/note'
+import type { NoteAttachment } from '#shared/types/attachment'
 import { TaskItem, TaskList } from '@tiptap/extension-list'
+import { LazyNoteSpaceFormModal } from '#components'
+import { noteVisibility, noteVisibilityValues } from '#shared/types/note'
+import { attachmentKindFor } from '#shared/types/attachment'
+import { normalizeNoteImageSource } from '#shared/utils/note-content'
 import { noteVisibilityMeta } from '~/utils/note-visibility'
 import { tagMention } from '~/utils/tiptap-tag'
 
@@ -41,18 +44,35 @@ const content = ref('')
 const spaceId = ref<string | null>(null)
 const visibility = ref<NoteVisibility>(noteVisibility.private)
 const sending = ref(false)
+const attachments = ref<NoteAttachment[]>([])
+const { uploading, uploadAttachment } = useAttachmentUpload()
+const imageUploading = ref(false)
+
+const fileInput = useTemplateRef<HTMLInputElement>('fileInput')
 
 const draftScope = computed(() => draftStore.scopeFor(props.note?.id))
 const baseline = computed(() => props.note?.content ?? '')
+const visibleAttachments = computed(() =>
+	attachments.value.filter((attachment) => {
+		if (attachmentKindFor(attachment.type) !== 'image') return true
+		const source = normalizeNoteImageSource(attachment.url)
+		return !source || !content.value.includes(source)
+	}),
+)
 
 watch(
 	() => open.value,
 	(isOpen) => {
-		if (!isOpen) return
+		if (!isOpen) {
+			imageUploading.value = false
+			return
+		}
 		void spaceStore.load()
 		content.value = draftStore.load(draftScope.value) || baseline.value
 		spaceId.value = props.note ? props.note.spaceId : (viewStore.baseFilter.spaceId ?? null)
 		visibility.value = props.note?.visibility ?? noteVisibility.private
+		attachments.value = props.note?.attachments ?? []
+		imageUploading.value = false
 	},
 	{ immediate: true },
 )
@@ -77,6 +97,38 @@ const imagePopoverRef = useTemplateRef<{
 }>('imagePopoverRef')
 
 const isEmpty = computed(() => !content.value.trim())
+
+function openFilePicker() {
+	fileInput.value?.click()
+}
+
+function addAttachment(attachment: NoteAttachment) {
+	attachments.value = [...attachments.value, attachment]
+}
+
+async function handleFiles(event: Event) {
+	const input = event.target as HTMLInputElement
+	const files = [...(input.files ?? [])]
+	input.value = ''
+	for (const file of files) {
+		const attachment = await uploadAttachment(file, file.name)
+		if (attachment) addAttachment(attachment)
+	}
+}
+
+function removeAttachment(attachment: NoteAttachment) {
+	attachments.value = attachments.value.filter((item) => item.id !== attachment.id)
+	if (attachment.noteId) return
+	void $fetch(`/api/attachments/${encodeURIComponent(attachment.id)}`, {
+		method: 'DELETE',
+	}).catch((error) => {
+		toast.add({
+			title: $t('common.actionFailed', { action: $t('common.delete') }),
+			description: error instanceof Error ? error.message : undefined,
+			color: 'error',
+		})
+	})
+}
 
 const toolbarItems = computed<EditorToolbarItem[]>(() => [
 	{
@@ -179,8 +231,9 @@ const addItems = computed<DropdownMenuItem[][]>(() => [
 			onSelect: openImageFromMenu,
 		},
 		{
-			label: $t('note.attachAudio'),
-			icon: appConfig.ui.icons.waveform,
+			label: $t('note.attachFile'),
+			icon: appConfig.ui.icons.paperclip,
+			onSelect: openFilePicker,
 		},
 		{
 			label: $t('note.attachLocation'),
@@ -226,17 +279,25 @@ const submitLabel = computed(() => {
 })
 
 async function handleSend() {
-	if (isEmpty.value || sending.value) return
+	if (
+		isEmpty.value ||
+		sending.value ||
+		uploading.value > 0 ||
+		imageUploading.value
+	)
+		return
 	sending.value = true
 	try {
 		const trimmed = content.value.trim()
+		const attachmentIds = attachments.value.map((attachment) => attachment.id)
 		const body = {
 			content: trimmed,
 			spaceId: spaceId.value,
 			visibility: visibility.value,
+			attachmentIds,
 		}
-		if (props.note?.id) await noteStore.update(props.note.id, body)
-		else await noteStore.create(body)
+		if (props.note?.id) await noteStore.update(props.note.id, body, attachments.value)
+		else await noteStore.create(body, attachments.value)
 		content.value = ''
 		draftStore.discard(draftScope.value)
 		open.value = false
@@ -306,9 +367,22 @@ async function handleSend() {
 			</UEditorToolbar>
 			<UEditorSuggestionMenu :editor="editor" :items="suggestionItems" />
 			<NoteLinkPopover ref="linkPopoverRef" :editor="editor" />
-			<NoteImagePopover ref="imagePopoverRef" :editor="editor" />
+			<NoteImagePopover
+				ref="imagePopoverRef"
+				v-model:uploading="imageUploading"
+				:editor="editor"
+				@uploaded="addAttachment"
+			/>
 			<NoteTagMenu :editor="editor" />
 		</UEditor>
+		<input ref="fileInput" type="file" multiple class="hidden" @change="handleFiles" />
+		<NoteAttachmentList
+			v-if="visibleAttachments.length"
+			:attachments="visibleAttachments"
+			removable
+			class="mt-2"
+			@remove="removeAttachment"
+		/>
 	</DefineEditorBody>
 	<DefineEditorFooter>
 		<div class="flex w-full items-center gap-1">
@@ -331,7 +405,13 @@ async function handleSend() {
 				/>
 			</NoteSpacePicker>
 			<UFieldGroup class="ml-auto">
-				<UButton :label="submitLabel" variant="soft" :loading="sending" @click="handleSend" />
+				<UButton
+					:label="submitLabel"
+					variant="soft"
+					:loading="sending || uploading > 0 || imageUploading"
+					:disabled="uploading > 0 || imageUploading"
+					@click="handleSend"
+				/>
 				<UDropdownMenu :items="visibilityItems" :content="{ align: 'end', side: 'top' }">
 					<UTooltip :text="$t(currentVisibility.label)">
 						<UButton

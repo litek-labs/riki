@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import type { ContextMenuItem } from '@nuxt/ui'
+import type { Slots } from 'vue'
 import { defineComarkPlugin } from '@comark/nuxt/parse'
 import { tv } from 'tailwind-variants'
-import type { Slots } from 'vue'
 import { h } from 'vue'
 import {
 	LazyDialogModal,
 	LazyNoteSpaceFormModal,
+	NoteAttachmentList,
 	NoteImage,
 	NoteLink,
 	NoteTag,
@@ -15,9 +16,14 @@ import {
 import { noteStatus, noteVisibility } from '#shared/types/note'
 import type { LinkPreview, LinkPreviewSource } from '#shared/types/link-preview'
 import type { NoteStatus, NoteViewItem } from '#shared/types/note'
+import { attachmentKindFor } from '#shared/types/attachment'
 import { toggleTaskItem } from '~/utils/note-tasks'
 import { createFallbackLinkPreview, isLinkPreviewUrlBlocked } from '#shared/utils/link-preview'
-import { planNoteContent, planNoteImages } from '#shared/utils/note-content'
+import {
+	normalizeNoteImageSource,
+	planNoteContent,
+	planNoteImages,
+} from '#shared/utils/note-content'
 import type { NoteContentPlan } from '#shared/utils/note-content'
 import { tagPlugin } from '~/utils/comark-tag'
 import { noteLinkPreviewsKey } from '~/utils/note-render-context'
@@ -38,59 +44,34 @@ const emit = defineEmits<{
 }>()
 
 const card = tv({
-	base: 'group/note-item-card flex w-full flex-col rounded-xl p-1 outline-none select-text',
+	slots: {
+		root: 'group/note-item-card flex w-full flex-col rounded-xl p-1 outline-none select-text',
+		article: 'h-full rounded-lg p-2',
+		contentWrapper: 'relative',
+		actionBar: 'ms-auto flex shrink-0 items-center gap-1',
+	},
 	variants: {
 		detail: {
-			true: '',
-			false: 'bg-muted dark:bg-muted/50',
+			true: {},
+			false: { root: 'bg-muted dark:bg-muted/50', article: 'bg-default' },
 		},
 		interactive: {
-			true: 'cursor-pointer',
+			true: { root: 'cursor-pointer' },
 		},
 		selected: {
-			true: 'ring-2 ring-accented',
+			true: { root: 'ring-2 ring-accented' },
+			false: {
+				actionBar:
+					'pointer-events-none opacity-0 transition-opacity group-hover/note-item-card:pointer-events-auto group-hover/note-item-card:opacity-100 has-data-[state=open]:pointer-events-auto has-data-[state=open]:opacity-100',
+			},
 		},
-	},
-	defaultVariants: {
-		detail: false,
-	},
-})
-
-const article = tv({
-	base: 'h-full rounded-lg p-2',
-	variants: {
-		detail: {
-			true: '',
-			false: 'bg-default',
-		},
-	},
-	defaultVariants: {
-		detail: false,
-	},
-})
-
-const contentWrapper = tv({
-	base: 'relative',
-	variants: {
 		collapsible: {
-			true: 'max-h-[500px] overflow-hidden',
+			true: { contentWrapper: 'max-h-[500px] overflow-hidden' },
 		},
 	},
 	defaultVariants: {
+		detail: false,
 		collapsible: false,
-	},
-})
-
-const actionBar = tv({
-	base: 'ms-auto flex shrink-0 items-center gap-1',
-	variants: {
-		selected: {
-			true: '',
-			false:
-				'pointer-events-none opacity-0 transition-opacity group-hover/note-item-card:pointer-events-auto group-hover/note-item-card:opacity-100 has-data-[state=open]:pointer-events-auto has-data-[state=open]:opacity-100',
-		},
-	},
-	defaultVariants: {
 		selected: false,
 	},
 })
@@ -98,6 +79,7 @@ const actionBar = tv({
 const toast = useToast()
 const overlay = useOverlay()
 const appConfig = useAppConfig()
+const { copy } = useClipboard()
 const noteStore = useNoteStore()
 const draftStore = useDraftStore()
 const shortcutStore = useShortcutStore()
@@ -191,7 +173,7 @@ async function attempt(action: string, run: () => Promise<unknown>) {
 async function copyLink() {
 	const url = new URL(`/note/${encodeURIComponent(props.note.id)}`, window.location.origin).href
 	try {
-		await navigator.clipboard.writeText(url)
+		await copy(url)
 		toast.add({ title: $t('common.copied'), color: 'success' })
 	} catch {
 		toast.add({
@@ -314,6 +296,14 @@ const contentEl = useTemplateRef<HTMLElement>('content')
 const { height: contentHeight } = useElementSize(contentEl)
 const isLongNote = computed(() => contentHeight.value > 500)
 const isCollapsible = computed(() => !props.readonly && isOwn.value)
+const ui = computed(() =>
+	card({
+		detail: props.detail,
+		interactive: !props.readonly && isOwn.value,
+		selected: props.selected ?? false,
+		collapsible: isCollapsible.value,
+	}),
+)
 const showCollapse = computed(() => isCollapsible.value && isLongNote.value)
 
 const showActionBar = computed(
@@ -442,13 +432,22 @@ const linkSources = computed(() =>
 	notePlan.value.sources.filter((source) => !isLinkPreviewUrlBlocked(source.url)),
 )
 
-const linkPreviews = computed(() => props.note.linkPreviews ?? {})
+const linkPreviews = computed(() => props.note.linkPreviews)
 provide(noteLinkPreviewsKey, linkPreviews)
 
+const noteImages = computed(() => planNoteImages(props.note.content))
 const galleryImages = computed(() =>
-	settings.value.thumbnailGalleryEnabled && !props.detail ? planNoteImages(props.note.content) : [],
+	settings.value.thumbnailGalleryEnabled && !props.detail ? noteImages.value : [],
 )
 const suppressedImages = computed(() => new Set(galleryImages.value.map((image) => image.src)))
+const inlineImageSources = computed(() => new Set(noteImages.value.map((image) => image.src)))
+const visibleAttachments = computed(() =>
+	props.note.attachments.filter((attachment) => {
+		if (attachmentKindFor(attachment.type) !== 'image') return true
+		const source = normalizeNoteImageSource(attachment.url)
+		return !source || !inlineImageSources.value.has(source)
+	}),
+)
 const interactiveTaskLists = computed(
 	() => !props.readonly && isOwn.value && settings.value.interactiveTaskLists,
 )
@@ -558,11 +557,11 @@ const showUpdatedAt = computed(() => props.note.updatedAt !== props.note.created
 		<div
 			ref="cardEl"
 			tabindex="-1"
-			:class="card({ detail, interactive: !readonly && isOwn, selected: props.selected })"
+			:class="ui.root()"
 			@click="onSelect"
 		>
-			<article :class="article({ detail })">
-				<div :class="contentWrapper({ collapsible: isCollapsible })">
+			<article :class="ui.article()">
+				<div :class="ui.contentWrapper()">
 					<div ref="content" class="flow-root">
 						<Markdown
 							:value="props.note.content"
@@ -591,6 +590,9 @@ const showUpdatedAt = computed(() => props.note.updatedAt !== props.note.created
 			</article>
 			<div v-if="galleryImages.length" class="py-1">
 				<NoteImageGallery :images="galleryImages" />
+			</div>
+			<div v-if="visibleAttachments.length" class="py-1" @click.stop>
+				<NoteAttachmentList :attachments="visibleAttachments" />
 			</div>
 			<div v-if="cardPreviews.length" class="flex flex-col gap-2 py-1">
 				<NoteLinkPreview
@@ -632,7 +634,7 @@ const showUpdatedAt = computed(() => props.note.updatedAt !== props.note.created
 						<span class="max-w-24 truncate">{{ noteSpaceName }}</span>
 					</div>
 				</div>
-				<div v-if="showActionBar" :class="actionBar({ selected: props.selected })">
+				<div v-if="showActionBar" :class="ui.actionBar()">
 					<template v-if="!actionsMenu">
 						<NoteSpacePicker
 							v-if="showInlineSpace"

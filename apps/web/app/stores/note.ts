@@ -13,6 +13,7 @@ import type {
 	NoteWithTags,
 	UpdateNoteBody,
 } from '#shared/types/note'
+import type { NoteAttachment } from '#shared/types/attachment'
 import type { NoteInbox } from '#shared/types/note'
 import type { ViewFilter } from '#shared/types/view'
 import { newId } from '#shared/utils/id'
@@ -30,6 +31,7 @@ interface OutboxPayload {
 	spaceId: string | null
 	visibility: NoteVisibilityValue
 	status: NoteStatusValue
+	attachmentIds?: string[]
 }
 
 type OutboxState = 'pending' | 'syncing' | 'failed'
@@ -357,7 +359,11 @@ export const useNoteStore = defineStore('note', () => {
 		outbox.value = [...outbox.value.filter((item) => item.noteId !== row.noteId), row]
 	}
 
-	function enqueueFor(note: NoteListItem, kind: OutboxRow['kind']) {
+	function enqueueFor(
+		note: NoteListItem,
+		kind: OutboxRow['kind'],
+		attachmentIds = note.attachments.map((attachment) => attachment.id),
+	) {
 		enqueue({
 			noteId: note.id,
 			kind,
@@ -366,6 +372,7 @@ export const useNoteStore = defineStore('note', () => {
 				spaceId: note.spaceId,
 				visibility: note.visibility,
 				status: note.status,
+				attachmentIds,
 			},
 			updatedAt: toEpoch(note.updatedAt),
 			state: 'pending',
@@ -385,6 +392,9 @@ export const useNoteStore = defineStore('note', () => {
 			visibility: row.payload.visibility,
 			status: row.payload.status,
 			updatedAt: row.updatedAt,
+			...(row.payload.attachmentIds !== undefined && {
+				attachmentIds: row.payload.attachmentIds,
+			}),
 		}
 		if (row.kind === 'create') {
 			const winner = await $fetch<NoteWithTags>('/api/notes', {
@@ -395,7 +405,13 @@ export const useNoteStore = defineStore('note', () => {
 			const local = notes.value[index]
 			if (local && local.content === winner.content) {
 				notes.value = notes.value.map((note) =>
-					note.id === winner.id ? { ...note, linkPreviews: winner.linkPreviews ?? {} } : note,
+					note.id === winner.id
+						? {
+							...note,
+							linkPreviews: winner.linkPreviews,
+							attachments: winner.attachments,
+							}
+						: note,
 				)
 			}
 			return
@@ -546,7 +562,7 @@ export const useNoteStore = defineStore('note', () => {
 		await flush()
 	}
 
-	async function create(input: CreateNoteInput) {
+	async function create(input: CreateNoteInput, attachments: NoteAttachment[] = []) {
 		const now = new Date()
 		const spaceId = input.spaceId ?? null
 		const author = session.value.data?.user
@@ -555,6 +571,7 @@ export const useNoteStore = defineStore('note', () => {
 			userId: author?.id ?? '',
 			content: input.content,
 			linkPreviews: {},
+			attachments,
 			spaceId,
 			tagIds: resolvedTagIds(extractTagNames(input.content)),
 			visibility: input.visibility ?? noteVisibility.private,
@@ -563,17 +580,22 @@ export const useNoteStore = defineStore('note', () => {
 			updatedAt: now,
 		}
 		notes.value = [note, ...notes.value]
-		enqueueFor(note, 'create')
+		enqueueFor(note, 'create', input.attachmentIds ?? attachments.map((item) => item.id))
 		const rejected = await flush()
 		if (rejected) throw rejected
 		return note
 	}
 
-	async function update(id: string, body: UpdateNoteBody) {
+	async function update(id: string, body: UpdateNoteBody, attachments?: NoteAttachment[]) {
 		const index = indexOf(id)
 		const previous = notes.value[index]
 		if (!previous) throw new Error(`Cannot update unknown note ${id}`)
 
+		const nextAttachments =
+			attachments ??
+			(body.attachmentIds !== undefined
+				? previous.attachments.filter((item) => body.attachmentIds?.includes(item.id))
+				: previous.attachments)
 		const next: NoteListItem = {
 			...previous,
 			content: body.content ?? previous.content,
@@ -582,13 +604,14 @@ export const useNoteStore = defineStore('note', () => {
 				body.content === undefined
 					? previous.tagIds
 					: resolvedTagIds(extractTagNames(body.content)),
+			attachments: nextAttachments,
 			visibility: body.visibility ?? previous.visibility,
 			status: body.status ?? previous.status,
 			updatedAt: new Date(),
 		}
 		notes.value = notes.value.map((note) => (note.id === id ? next : note))
 
-		enqueueFor(next, 'update')
+		enqueueFor(next, 'update', body.attachmentIds ?? nextAttachments.map((item) => item.id))
 		const rejected = await flush()
 		if (rejected) throw rejected
 		return next
