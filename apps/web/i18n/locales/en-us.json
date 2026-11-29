@@ -201,6 +201,14 @@
 			"createdDescription": "This is the only time this key will be shown. Copy it now and store it securely.",
 			"deleteDescription": "This API key will stop working immediately."
 		},
+		"data": {
+			"label": "Import & export",
+			"export": "Export",
+			"exportNotes": "Export all notes",
+			"exportNotesDescription": "Download all notes, including archived notes and attachment metadata, as a JSON file.",
+			"exported": "Notes exported",
+			"exporting": "Exporting..."
+		},
 		"preferences": {
 			"label": "Preferences",
 			"general": "General",

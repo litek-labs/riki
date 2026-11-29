@@ -87,6 +87,8 @@ export const iconsTheme = {
 	note: 'ph:notebook',
 	settings: 'ph:gear-fine',
 	keyboard: 'ph:keyboard',
+	database: 'ph:database',
+	export: 'ph:export',
 	globe: 'ph:globe-simple',
 	appearance: 'ph:palette',
 	colorMode: 'ph:circle-half',

@@ -24,6 +24,11 @@ const items = computed<NavigationMenuItem[]>(() => [
 		icon: appConfig.ui.icons.key,
 		to: appConfig.routes.settings.apiKeys,
 	},
+	{
+		label: $t('settings.data.label'),
+		icon: appConfig.ui.icons.database,
+		to: appConfig.routes.settings.data,
+	},
 ])
 </script>
 
