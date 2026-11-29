@@ -201,6 +201,14 @@
 			"createdDescription": "该密钥只会显示这一次，请立即复制并妥善保存",
 			"deleteDescription": "此 API 密钥将立即失效"
 		},
+		"data": {
+			"label": "导入与导出",
+			"export": "导出",
+			"exportNotes": "导出全部笔记",
+			"exportNotesDescription": "将所有笔记下载为 JSON 文件，包含已归档笔记和附件信息",
+			"exported": "笔记已导出",
+			"exporting": "正在导出…"
+		},
 		"preferences": {
 			"label": "偏好设置",
 			"general": "通用",

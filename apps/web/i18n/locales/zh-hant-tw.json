@@ -201,6 +201,14 @@
 			"createdDescription": "該金鑰只會顯示這一次，請立即複製並妥善保存",
 			"deleteDescription": "此 API 金鑰將立即失效"
 		},
+		"data": {
+			"label": "匯入與匯出",
+			"export": "匯出",
+			"exportNotes": "匯出全部筆記",
+			"exportNotesDescription": "將所有筆記下載為 JSON 檔案，包含已封存筆記和附件資訊",
+			"exported": "筆記已匯出",
+			"exporting": "正在匯出…"
+		},
 		"preferences": {
 			"label": "偏好設定",
 			"general": "一般",

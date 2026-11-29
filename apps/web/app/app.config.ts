@@ -12,6 +12,7 @@ export default defineAppConfig({
 		settings: {
 			account: '/settings/account',
 			apiKeys: '/settings/api-keys',
+			data: '/settings/data',
 			preferences: '/settings/preferences',
 			shortcuts: '/settings/shortcuts',
 		},
