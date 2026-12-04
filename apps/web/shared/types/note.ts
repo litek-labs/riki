@@ -1,7 +1,7 @@
-import * as z from 'zod'
 import type { NoteAttachment } from './attachment'
 import type { EntityIcon } from './icon'
 import type { LinkPreview } from './link-preview'
+import * as z from 'zod'
 
 export interface Note {
 	id: string

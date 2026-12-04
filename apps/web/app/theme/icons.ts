@@ -89,6 +89,7 @@ export const iconsTheme = {
 	keyboard: 'ph:keyboard',
 	database: 'ph:database',
 	export: 'ph:export',
+	import: 'ph:upload-simple',
 	globe: 'ph:globe-simple',
 	appearance: 'ph:palette',
 	colorMode: 'ph:circle-half',

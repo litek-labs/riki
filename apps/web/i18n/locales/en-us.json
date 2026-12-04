@@ -203,6 +203,13 @@
 		},
 		"data": {
 			"label": "Import & export",
+			"import": "Import",
+			"importNotes": "Import notes",
+			"importNotesDescription": "Import notes from a JSON file. Existing IDs are skipped; attachments are not imported.",
+			"imported": "Notes imported",
+			"importing": "Importing...",
+			"importInvalidFile": "The file is not a valid notes export.",
+			"importSkipped": "Skipped {count} existing notes",
 			"export": "Export",
 			"exportNotes": "Export all notes",
 			"exportNotesDescription": "Download all notes, including archived notes and attachment metadata, as a JSON file.",

@@ -203,6 +203,13 @@
 		},
 		"data": {
 			"label": "匯入同匯出",
+			"import": "匯入",
+			"importNotes": "匯入筆記",
+			"importNotesDescription": "由 JSON 檔案匯入筆記，已經存在嘅筆記 ID 會跳過，附件唔會匯入",
+			"imported": "筆記已匯入",
+			"importing": "正在匯入…",
+			"importInvalidFile": "檔案唔係有效嘅筆記匯出檔案",
+			"importSkipped": "已跳過 {count} 條現有筆記",
 			"export": "匯出",
 			"exportNotes": "匯出全部筆記",
 			"exportNotesDescription": "將所有筆記下載做 JSON 檔案，包含已封存筆記同附件資訊",

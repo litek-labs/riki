@@ -3,7 +3,7 @@ import { noteTags, tags } from '#server/db/schemas'
 import { db } from '#server/utils/db'
 import { normalizeTagName } from '#shared/utils/tag'
 
-function dedupeTagNames(tagNames: string[]): string[] {
+export function dedupeTagNames(tagNames: string[]): string[] {
 	const deduped = new Map<string, string>()
 	for (const raw of tagNames) {
 		const name = normalizeTagName(raw)
@@ -49,6 +49,20 @@ export async function resolveTagIdsForNames(userId: string, tagNames: string[]):
 	const deduped = dedupeTagNames(tagNames)
 	await ensureTags(userId, deduped)
 	return resolveTagIds(userId, deduped)
+}
+
+export async function resolveTagIdsForNamesBulk(
+	userId: string,
+	tagNames: string[],
+): Promise<Map<string, string>> {
+	const deduped = dedupeTagNames(tagNames)
+	if (!deduped.length) return new Map()
+	await ensureTags(userId, deduped)
+	const rows = await db
+		.select({ id: tags.id, name: tags.name })
+		.from(tags)
+		.where(eq(tags.userId, userId))
+	return new Map(rows.map((tag) => [tag.name.toLowerCase(), tag.id]))
 }
 
 export function tagLinkInserts(noteId: string, tagIds: string[]) {

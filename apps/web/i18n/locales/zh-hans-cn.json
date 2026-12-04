@@ -203,6 +203,13 @@
 		},
 		"data": {
 			"label": "导入与导出",
+			"import": "导入",
+			"importNotes": "导入笔记",
+			"importNotesDescription": "从 JSON 文件导入笔记，已存在的笔记 ID 会跳过，附件不会导入",
+			"imported": "笔记已导入",
+			"importing": "正在导入…",
+			"importInvalidFile": "文件不是有效的笔记导出文件",
+			"importSkipped": "已跳过 {count} 条现有笔记",
 			"export": "导出",
 			"exportNotes": "导出全部笔记",
 			"exportNotesDescription": "将所有笔记下载为 JSON 文件，包含已归档笔记和附件信息",
