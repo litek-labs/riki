@@ -2,7 +2,6 @@
 import type { SidebarProps } from '@nuxt/ui'
 
 const appConfig = useAppConfig()
-const shortcutStore = useShortcutStore()
 
 const { sidebarOpen } = storeToRefs(useViewStore())
 
@@ -20,35 +19,23 @@ withDefaults(
 <template>
 	<USidebar rail v-model:open="sidebarOpen" :collapsible="collapsible" :ui="ui">
 		<template #header v-if="!isTauri">
-			<UButton
-				v-if="$route.path.startsWith('/settings')"
-				:label="$t('common.back')"
-				:icon="appConfig.ui.icons.arrowLeft"
-				to="/"
-				color="neutral"
-				variant="ghost"
-				class="w-full px-2"
-				:ui="{ label: 'text-toned' }"
-			/>
-			<div v-else class="flex w-full flex-col gap-0.5">
-				<div class="flex items-center justify-between">
-					<LayoutDropdownMenu />
-					<div class="flex shrink-0 items-center gap-0.5">
-						<LayoutCommandPaletteButton />
-						<UTooltip :text="$t('header.closeSidebar')" :kbds="shortcutStore.kbds('toggleSidebar')">
-							<UButton
-								class="shrink-0 max-lg:hidden"
-								:icon="appConfig.ui.icons.sidebar"
-								color="neutral"
-								variant="ghost"
-								@click="sidebarOpen = false"
-							/>
-						</UTooltip>
-					</div>
-				</div>
-				<NoteNewButton variant="menu" />
+			<div v-if="$route.path.startsWith('/settings')" class="flex w-full items-center gap-1">
+				<UButton
+					:label="$t('common.back')"
+					:icon="appConfig.ui.icons.arrowLeft"
+					to="/"
+					color="neutral"
+					variant="ghost"
+					class="min-w-0 px-2"
+					:ui="{ label: 'truncate text-toned' }"
+				/>
+				<LayoutSidebarControls variant="sidebar" class="min-w-0 flex-1" />
 			</div>
+			<LayoutSidebarControls v-else variant="sidebar" />
 		</template>
 		<slot />
+		<template v-if="!isTauri" #footer>
+			<LayoutDropdownMenu />
+		</template>
 	</USidebar>
 </template>

@@ -1,13 +1,18 @@
 <script setup lang="ts">
 import type { DropdownMenuItem } from '@nuxt/ui'
+import { LazyNoteOutboxModal } from '#components'
 
 const { t } = useI18n()
 const toast = useToast()
 const appConfig = useAppConfig()
 const authClient = useAuth()
+const noteStore = useNoteStore()
+const { outboxRows } = storeToRefs(noteStore)
+const overlay = useOverlay()
 
 const session = useAuthSession()
 const user = computed(() => session.value.data?.user ?? null)
+const outboxModal = overlay.create(LazyNoteOutboxModal)
 
 async function handleSignOut() {
 	const { error } = await authClient.signOut()
@@ -21,6 +26,16 @@ async function handleSignOut() {
 	}
 	await navigateTo(appConfig.routes.auth.signIn)
 }
+
+function openOutbox() {
+	void outboxModal.open()
+}
+
+const outboxItem = computed<DropdownMenuItem>(() => ({
+	label: t('note.outbox'),
+	slot: 'outbox',
+	onSelect: openOutbox,
+}))
 
 const baseItems = computed<DropdownMenuItem[]>(() => [
 	...(user.value?.username
@@ -50,10 +65,12 @@ const dropdownMenuItems = computed<DropdownMenuItem[][]>(() => {
 				},
 			],
 			baseItems.value,
+			...(outboxRows.value.length ? [[outboxItem.value]] : []),
 		]
 	}
 	return [
 		baseItems.value,
+		[outboxItem.value],
 		[
 			{
 				label: t('auth.signOut'),
@@ -83,5 +100,21 @@ const dropdownMenuItems = computed<DropdownMenuItem[][]>(() => {
 		<UTooltip v-else :text="$t('header.openAppMenu')">
 			<UButton :icon="appConfig.ui.icons.menu" color="neutral" variant="ghost" />
 		</UTooltip>
+		<template #outbox>
+			<div class="flex w-full min-w-0 items-center gap-1.5">
+				<UIcon
+					:name="appConfig.ui.icons.cloudUpload"
+					class="size-5 shrink-0 text-dimmed group-data-highlighted:text-default"
+				/>
+				<span class="min-w-0 truncate">{{ t('note.outbox') }}</span>
+				<span
+					v-if="outboxRows.length"
+					class="ms-auto shrink-0 rounded-full bg-elevated px-1.5 text-[0.6875rem] font-medium text-muted tabular-nums"
+					:aria-label="t('note.outboxCount', { count: outboxRows.length })"
+				>
+					{{ outboxRows.length }}
+				</span>
+			</div>
+		</template>
 	</UDropdownMenu>
 </template>

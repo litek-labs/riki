@@ -410,7 +410,7 @@ function onSelect() {
 }
 
 function onRetry() {
-	void noteStore.retryNote(props.note.id)
+	void noteStore.syncNote(props.note.id)
 }
 
 const { locale } = useI18n()

@@ -1,10 +1,4 @@
-import { skipHydrate } from 'pinia'
-import { noteInbox, noteStatus, noteVisibility } from '#shared/types/note'
-import { localKeys } from '~/utils/local-cache'
-import { mergeFilters } from '~/utils/note-filter'
-import { noteQueryFromFilter } from '~/utils/note-query'
-import { compareNotes } from '~/utils/note-sort'
-import { toEpoch } from '~/utils/time'
+import type { NoteAttachment } from '#shared/types/attachment'
 import type {
 	CreateNoteInput,
 	ListNotesResponse,
@@ -13,11 +7,17 @@ import type {
 	NoteWithTags,
 	UpdateNoteBody,
 } from '#shared/types/note'
-import type { NoteAttachment } from '#shared/types/attachment'
 import type { NoteInbox } from '#shared/types/note'
 import type { ViewFilter } from '#shared/types/view'
+import { skipHydrate } from 'pinia'
+import { noteInbox, noteStatus, noteVisibility } from '#shared/types/note'
 import { newId } from '#shared/utils/id'
 import { extractTagNames } from '#shared/utils/tag'
+import { localKeys } from '~/utils/local-cache'
+import { mergeFilters } from '~/utils/note-filter'
+import { noteQueryFromFilter } from '~/utils/note-query'
+import { compareNotes } from '~/utils/note-sort'
+import { toEpoch } from '~/utils/time'
 
 type NoteVisibilityValue = (typeof noteVisibility)[keyof typeof noteVisibility]
 type NoteStatusValue = (typeof noteStatus)[keyof typeof noteStatus]
@@ -34,7 +34,7 @@ interface OutboxPayload {
 	attachmentIds?: string[]
 }
 
-type OutboxState = 'pending' | 'syncing' | 'failed'
+type OutboxState = 'pending' | 'failed'
 
 interface OutboxRow {
 	noteId: string
@@ -42,15 +42,11 @@ interface OutboxRow {
 	payload: OutboxPayload
 	updatedAt: number
 	state: OutboxState
-	attempts: number
 	nextRetryAt: number
-	lastError?: string
 	lastStatus?: number
 }
 
-const MAX_ATTEMPTS = 8
-const RETRY_BASE_MS = 2000
-const RETRY_MAX_MS = 60_000
+const RETRY_DELAY_MS = 30_000
 const PAGE_SIZE = 20
 const OUTBOX_CONCURRENCY = 4
 
@@ -62,9 +58,8 @@ function statusOf(error: unknown) {
 	return 0
 }
 
-function backoffDelay(attempts: number) {
-	const exponential = Math.min(RETRY_BASE_MS * 2 ** attempts, RETRY_MAX_MS)
-	return Math.round(exponential * (0.5 + Math.random() * 0.5))
+function retryDelay() {
+	return Math.round(RETRY_DELAY_MS * (0.5 + Math.random() * 0.5))
 }
 
 export const useNoteStore = defineStore('note', () => {
@@ -278,10 +273,20 @@ export const useNoteStore = defineStore('note', () => {
 		if (!online.value) return new Set(outbox.value.map((row) => row.noteId))
 		return new Set(
 			outbox.value
-				.filter((row) => row.attempts > 0 || row.state === 'failed')
+				.filter((row) => row.state === 'failed' || row.lastStatus !== undefined)
 				.map((row) => row.noteId),
 		)
 	})
+
+	const outboxRows = computed(() =>
+		outbox.value
+			.map((row) => ({
+				noteId: row.noteId,
+				content: row.payload.content,
+				updatedAt: row.updatedAt,
+			}))
+			.sort((a, b) => b.updatedAt - a.updatedAt),
+	)
 
 	function indexOf(id: string) {
 		return notes.value.findIndex((note) => note.id === id)
@@ -376,7 +381,6 @@ export const useNoteStore = defineStore('note', () => {
 			},
 			updatedAt: toEpoch(note.updatedAt),
 			state: 'pending',
-			attempts: 0,
 			nextRetryAt: 0,
 		})
 	}
@@ -407,9 +411,9 @@ export const useNoteStore = defineStore('note', () => {
 				notes.value = notes.value.map((note) =>
 					note.id === winner.id
 						? {
-							...note,
-							linkPreviews: winner.linkPreviews,
-							attachments: winner.attachments,
+								...note,
+								linkPreviews: winner.linkPreviews,
+								attachments: winner.attachments,
 							}
 						: note,
 				)
@@ -420,10 +424,14 @@ export const useNoteStore = defineStore('note', () => {
 		mergeIncoming([winner])
 	}
 
-	async function flush() {
+	async function flush(ids?: readonly string[]) {
 		if (syncing.value || !online.value) return
+		const target = ids ? new Set(ids) : null
 		const now = Date.now()
-		const due = outbox.value.filter((row) => row.state !== 'failed' && row.nextRetryAt <= now)
+		const due = outbox.value.filter(
+			(row) =>
+				(!target || target.has(row.noteId)) && row.state !== 'failed' && row.nextRetryAt <= now,
+		)
 		if (!due.length) return
 
 		syncing.value = true
@@ -453,12 +461,7 @@ export const useNoteStore = defineStore('note', () => {
 								? {
 										...item,
 										state: 'failed' as const,
-										attempts: item.attempts + 1,
-										nextRetryAt: Date.now() + RETRY_MAX_MS,
-										lastError:
-											outcome.error instanceof Error
-												? outcome.error.message
-												: String(outcome.error),
+										nextRetryAt: 0,
 										lastStatus: status,
 									}
 								: item,
@@ -466,16 +469,13 @@ export const useNoteStore = defineStore('note', () => {
 						rejected ??= outcome.error
 						continue
 					}
-					const attempts = outcome.row.attempts + 1
 					outbox.value = outbox.value.map((item) =>
 						item.noteId === outcome.row.noteId
 							? {
 									...item,
-									state: attempts >= MAX_ATTEMPTS ? ('failed' as const) : ('pending' as const),
-									attempts,
-									nextRetryAt: Date.now() + backoffDelay(attempts),
-									lastError:
-										outcome.error instanceof Error ? outcome.error.message : String(outcome.error),
+									state: 'pending' as const,
+									nextRetryAt: Date.now() + retryDelay(),
+									lastStatus: status,
 								}
 							: item,
 					)
@@ -542,7 +542,8 @@ export const useNoteStore = defineStore('note', () => {
 		},
 	)
 
-	async function retryNote(id: string) {
+	async function syncNote(id: string) {
+		if (syncing.value || !online.value) return
 		const row = outbox.value.find((item) => item.noteId === id)
 		if (!row) return
 		const recreate = row.kind === 'update' && row.lastStatus === 404
@@ -552,14 +553,22 @@ export const useNoteStore = defineStore('note', () => {
 						...item,
 						kind: recreate ? ('create' as const) : item.kind,
 						state: 'pending' as const,
-						attempts: 0,
 						nextRetryAt: 0,
-						lastError: undefined,
-						lastStatus: undefined,
 					}
 				: item,
 		)
-		await flush()
+		return flush([id])
+	}
+
+	async function syncAll() {
+		if (syncing.value || !online.value || !outbox.value.length) return
+		outbox.value = outbox.value.map((item) => ({
+			...item,
+			kind: item.kind === 'update' && item.lastStatus === 404 ? ('create' as const) : item.kind,
+			state: 'pending' as const,
+			nextRetryAt: 0,
+		}))
+		return flush()
 	}
 
 	async function create(input: CreateNoteInput, attachments: NoteAttachment[] = []) {
@@ -674,13 +683,15 @@ export const useNoteStore = defineStore('note', () => {
 		total,
 		hydratedKey,
 		syncing,
+		outboxRows,
 		resetFilter,
 		removeTagFromFilter,
 		hydrate,
 		loadMore,
 		start,
 		flush,
-		retryNote,
+		syncNote,
+		syncAll,
 		isPending,
 		remember,
 		reviewNotes,

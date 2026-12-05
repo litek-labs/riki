@@ -1,6 +1,5 @@
 <script setup lang="ts">
 const appConfig = useAppConfig()
-const shortcutStore = useShortcutStore()
 
 const { sidebarOpen } = storeToRefs(useViewStore())
 
@@ -25,19 +24,7 @@ defineProps<{
 						to="/"
 					/>
 				</UTooltip>
-				<UTooltip :text="$t('header.openSidebar')" :kbds="shortcutStore.kbds('toggleSidebar')">
-					<UButton
-						:icon="appConfig.ui.icons.sidebar"
-						color="neutral"
-						variant="ghost"
-						:aria-label="$t('header.openSidebar')"
-						@click="sidebarOpen = true"
-					/>
-				</UTooltip>
-				<LayoutCommandPaletteButton />
-				<div class="max-lg:hidden">
-					<NoteNewButton variant="ghost" />
-				</div>
+				<LayoutSidebarControls />
 			</template>
 			<LayoutCommandPaletteButton v-if="isTauri && sidebarOpen" />
 			<slot name="left" />

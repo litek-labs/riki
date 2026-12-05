@@ -7,7 +7,7 @@ const signedIn = computed(() => Boolean(session.value.data?.user?.id))
 
 withDefaults(
 	defineProps<{
-		variant?: 'full' | 'ghost' | 'menu'
+		variant?: 'full' | 'ghost'
 	}>(),
 	{
 		variant: 'full',
@@ -20,24 +20,11 @@ withDefaults(
 		<UButton
 			v-if="variant === 'full'"
 			:icon="appConfig.ui.icons.plus"
-			:label="$t('note.newNote')"
 			color="neutral"
 			variant="soft"
 			size="lg"
 			class="rounded-full"
-			@click="() => openEditor()"
-		/>
-		<UButton
-			v-else-if="variant === 'menu'"
-			:icon="appConfig.ui.icons.notePen"
-			:label="$t('note.newNote')"
-			color="neutral"
-			variant="ghost"
-			block
-			class="group justify-start px-2 py-1.5 text-muted hover:bg-elevated/50 hover:text-highlighted"
-			:ui="{
-				leadingIcon: 'text-dimmed transition-colors group-hover:text-default',
-			}"
+			:aria-label="$t('note.newNote')"
 			@click="() => openEditor()"
 		/>
 		<UTooltip v-else :text="$t('note.newNote')" :kbds="shortcutStore.kbds('newNote')">
@@ -45,7 +32,7 @@ withDefaults(
 				:icon="appConfig.ui.icons.notePen"
 				color="neutral"
 				variant="ghost"
-				class="px-2"
+				:aria-label="$t('note.newNote')"
 				@click="() => openEditor()"
 			/>
 		</UTooltip>

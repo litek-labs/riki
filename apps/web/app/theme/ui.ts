@@ -1,5 +1,5 @@
-import type { TVConfig } from '@nuxt/ui'
 import type * as ui from '#build/ui'
+import type { TVConfig } from '@nuxt/ui'
 import { tv } from 'tailwind-variants'
 
 export const tagChip = tv({
@@ -83,6 +83,7 @@ export const uiTheme = {
 				'scrollbar-gutter-stable scrollbar-thumb-transparent hover:scrollbar-thumb-[var(--ui-border)]',
 			],
 			header: 'px-1.5 pt-1 gap-0.5',
+			footer: 'p-0 px-1.5 py-1 gap-0.5 min-h-(--ui-header-height)',
 			title: 'text-sm font-normal',
 		},
 	},

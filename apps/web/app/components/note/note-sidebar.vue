@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import type { ContextMenuItem, DropdownMenuItem, NavigationMenuItem } from '@nuxt/ui'
-import { LazyDialogModal, LazyNoteSpaceFormModal, LazyNoteViewFormModal } from '#components'
 import type { SpaceListItem } from '#shared/types/space'
 import type { TagListItem } from '#shared/types/tag'
-import { sidebarKind } from '#shared/types/view'
 import type { SidebarKind } from '#shared/types/view'
+import type { ContextMenuItem, DropdownMenuItem, NavigationMenuItem } from '@nuxt/ui'
 import type { PinnedTarget } from '~/stores/view'
+import { LazyDialogModal, LazyNoteSpaceFormModal, LazyNoteViewFormModal } from '#components'
+import { sidebarKind } from '#shared/types/view'
 
 const { t } = useI18n()
 const appConfig = useAppConfig()
