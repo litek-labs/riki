@@ -25,6 +25,7 @@ import {
 	planNoteContent,
 	planNoteImages,
 } from '#shared/utils/note-content'
+import { noteReferenceHref } from '#shared/utils/note-reference'
 import { tagPlugin } from '~/utils/comark-tag'
 import { noteLinkPreviewsKey } from '~/utils/note-render-context'
 import { toggleTaskItem } from '~/utils/note-tasks'
@@ -181,6 +182,11 @@ async function copyLink() {
 			color: 'error',
 		})
 	}
+}
+
+function referenceNote() {
+	const label = $t('note.referenceLabel')
+	openEditor(null, `[${label}](${noteReferenceHref(props.note.id)})`)
 }
 
 function changeSpace(spaceId: string | null) {
@@ -385,12 +391,18 @@ const copyLinkItem = computed<ContextMenuItem>(() => ({
 	onSelect: copyLink,
 }))
 
+const referenceItem = computed<ContextMenuItem>(() => ({
+	label: $t('note.reference'),
+	icon: appConfig.ui.icons.note,
+	onSelect: referenceNote,
+}))
+
 const menuItems = computed<ContextMenuItem[][]>(() => {
 	if (props.readonly || !isOwn.value) return []
 	const rows: ContextMenuItem[][] = [
 		[spaceSearchItem.value, laterItem.value, pinItem.value, archiveItem.value],
 	]
-	if (isPublic.value) rows.push([copyLinkItem.value])
+	rows.push([referenceItem.value, ...(isPublic.value ? [copyLinkItem.value] : [])])
 	rows.push([deleteItem.value])
 	return rows
 })
@@ -417,7 +429,7 @@ const { locale } = useI18n()
 const settingsStore = useSettingsStore()
 const { state: settings } = storeToRefs(settingsStore)
 
-const notePlan = shallowRef<NoteContentPlan>({ sources: [], hasTitle: false })
+const notePlan = shallowRef<NoteContentPlan>({ sources: [], hasTitle: false, referenceIds: [] })
 const linkPreviewPlugin = defineComarkPlugin(() => ({
 	name: 'link-preview-plan',
 	post(state) {
@@ -596,6 +608,7 @@ const showUpdatedAt = computed(() => props.note.updatedAt !== props.note.created
 					flush
 				/>
 			</div>
+			<NoteReferenceList :references="props.note.references" />
 			<div class="flex flex-wrap items-center gap-2 pl-2 text-xs text-muted sm:py-1 sm:text-sm">
 				<div class="flex items-center gap-1 truncate">
 					<UTooltip v-if="isPinned" :text="$t('common.pinned')">

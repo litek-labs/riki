@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import type { LinkPreview } from '#shared/types/link-preview'
+import type { SuppressedLinkMode } from '~/utils/note-render-context'
 import {
 	createFallbackLinkPreview,
 	isLinkPreviewUrlBlocked,
 	parseHttpUrl,
 } from '#shared/utils/link-preview'
-import type { SuppressedLinkMode } from '~/utils/note-render-context'
+import { noteReferenceIdFromHref } from '#shared/utils/note-reference'
 import { noteLinkPreviewsKey } from '~/utils/note-render-context'
 
 const props = defineProps<{
@@ -19,11 +20,13 @@ const { state: settings } = storeToRefs(settingsStore)
 const linkPreviews = inject(noteLinkPreviewsKey, null)
 
 const open = ref(false)
+const referenceId = computed(() => noteReferenceIdFromHref(props.href))
 const linkKey = computed(() => (props.href ? (parseHttpUrl(props.href)?.href ?? props.href) : ''))
 const suppressedMode = computed(() => props.suppressedLinks?.get(linkKey.value))
 const canPreview = computed(() => Boolean(props.href && !isLinkPreviewUrlBlocked(props.href)))
 const showPreview = computed(
 	() =>
+		!referenceId.value &&
 		!suppressedMode.value &&
 		settings.value.linkPreviewHover &&
 		settings.value.linkPreviewEnabled &&
@@ -36,7 +39,10 @@ const linkPreview = computed<LinkPreview | null>(() => {
 </script>
 
 <template>
-	<span v-if="suppressedMode === 'text'"><slot /></span>
+	<NoteReference v-if="referenceId" :note-id="referenceId" :href="href">
+		<slot />
+	</NoteReference>
+	<span v-else-if="suppressedMode === 'text'"><slot /></span>
 	<ClientOnly v-else-if="showPreview && linkPreview">
 		<UPopover
 			v-model:open="open"

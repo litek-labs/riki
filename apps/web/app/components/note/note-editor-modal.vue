@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { NoteAttachment } from '#shared/types/attachment'
-import type { Note, NoteVisibility } from '#shared/types/note'
+import type { ListNotesResponse, Note, NoteVisibility } from '#shared/types/note'
 import type {
 	DropdownMenuItem,
 	EditorCustomHandlers,
@@ -10,13 +10,16 @@ import type {
 import { TaskItem, TaskList } from '@tiptap/extension-list'
 import { LazyNoteSpaceFormModal } from '#components'
 import { attachmentKindFor } from '#shared/types/attachment'
-import { noteVisibility, noteVisibilityValues } from '#shared/types/note'
+import { noteSort, noteVisibility, noteVisibilityValues } from '#shared/types/note'
+import { cleanText } from '#shared/utils/link-preview'
 import { normalizeNoteImageSource } from '#shared/utils/note-content'
+import { noteReferenceHref } from '#shared/utils/note-reference'
 import { noteVisibilityMeta } from '~/utils/note-visibility'
 import { tagMention } from '~/utils/tiptap-tag'
 
 const props = defineProps<{
 	note?: Note | null
+	initialContent?: string | null
 }>()
 
 const open = defineModel<boolean>('open', { default: false })
@@ -52,6 +55,7 @@ const fileInput = useTemplateRef<HTMLInputElement>('fileInput')
 
 const draftScope = computed(() => draftStore.scopeFor(props.note?.id))
 const baseline = computed(() => props.note?.content ?? '')
+const initialContent = computed(() => props.initialContent?.trim() ?? '')
 const visibleAttachments = computed(() =>
 	attachments.value.filter((attachment) => {
 		if (attachmentKindFor(attachment.contentType) !== 'image') return true
@@ -69,6 +73,11 @@ watch(
 		}
 		void spaceStore.load()
 		content.value = draftStore.load(draftScope.value) || baseline.value
+		if (!props.note && initialContent.value && !content.value.includes(initialContent.value)) {
+			content.value = content.value
+				? `${content.value.trimEnd()}\n\n${initialContent.value}`
+				: initialContent.value
+		}
 		spaceId.value = props.note ? props.note.spaceId : (viewStore.baseFilter.spaceId ?? null)
 		visibility.value = props.note?.visibility ?? noteVisibility.private
 		attachments.value = props.note?.attachments ?? []
@@ -223,7 +232,83 @@ const suggestionItems = computed<EditorSuggestionMenuItem<typeof editorHandlers>
 	],
 ])
 
-const addItems = computed<DropdownMenuItem[][]>(() => [
+const addMenuOpen = ref(false)
+const addMenuReferenceMode = ref(false)
+const addMenuSearch = ref('')
+const referenceResults = ref<{ id: string; excerpt: string }[]>([])
+const referenceLoading = ref(false)
+const referenceSearchVersion = ref(0)
+
+const addMenuSearchFilter = computed(() => ({
+	placeholder: $t('note.referenceSearchPlaceholder'),
+}))
+const addMenuFilter = computed(() =>
+	addMenuReferenceMode.value ? addMenuSearchFilter.value : false,
+)
+
+async function searchReferences() {
+	const version = ++referenceSearchVersion.value
+	referenceLoading.value = true
+	const q = addMenuSearch.value.trim()
+	const data = await $fetch<ListNotesResponse>('/api/notes', {
+		query: {
+			limit: 8,
+			sort: noteSort.updatedDesc,
+			...(q ? { q } : {}),
+		},
+	}).catch(() => null)
+	if (version !== referenceSearchVersion.value) return
+	referenceResults.value = (data?.items ?? []).map((note) => ({
+		id: note.id,
+		excerpt: cleanText(note.content, 80) ?? $t('note.outboxUntitled'),
+	}))
+	referenceLoading.value = false
+}
+
+const debouncedReferenceSearch = useDebounceFn(searchReferences, 180)
+
+watch(addMenuSearch, () => {
+	if (addMenuOpen.value && addMenuReferenceMode.value) void debouncedReferenceSearch()
+})
+
+function onAddMenuOpen(isOpen: boolean) {
+	addMenuOpen.value = isOpen
+	if (isOpen) return
+	addMenuReferenceMode.value = false
+	addMenuSearch.value = ''
+	referenceSearchVersion.value++
+	referenceResults.value = []
+	referenceLoading.value = false
+}
+
+function openReferenceMenu(event?: Event) {
+	event?.preventDefault()
+	addMenuReferenceMode.value = true
+	void searchReferences()
+}
+
+function insertReference(noteId: string, event?: Event) {
+	event?.preventDefault()
+	const editor = editorRef.value?.editor
+	if (!editor) return
+	const href = noteReferenceHref(noteId)
+	const { empty } = editor.state.selection
+	const chain = editor.chain().focus()
+	if (empty) {
+		chain.insertContent({
+			type: 'text',
+			text: $t('note.referenceLabel'),
+			marks: [{ type: 'link', attrs: { href } }],
+		})
+	} else {
+		chain.extendMarkRange('link').setLink({ href })
+	}
+	chain.run()
+	addMenuOpen.value = false
+	void nextTick(() => editor.commands.focus())
+}
+
+const defaultAddItems = computed<DropdownMenuItem[][]>(() => [
 	[
 		{
 			label: $t('note.attachImage'),
@@ -236,11 +321,29 @@ const addItems = computed<DropdownMenuItem[][]>(() => [
 			onSelect: openFilePicker,
 		},
 		{
-			label: $t('note.attachLocation'),
-			icon: appConfig.ui.icons.mapPin,
+			label: $t('note.reference'),
+			icon: appConfig.ui.icons.note,
+			onSelect: openReferenceMenu,
 		},
+		// Location attachment is temporarily disabled.
+		// { label: $t('note.attachLocation'), icon: appConfig.ui.icons.mapPin },
 	],
 ])
+
+const referenceItems = computed<DropdownMenuItem[][]>(() => {
+	if (!referenceResults.value.length) return []
+	return [
+		referenceResults.value.map((note) => ({
+			label: note.excerpt,
+			icon: appConfig.ui.icons.note,
+			onSelect: (event: Event) => insertReference(note.id, event),
+		})),
+	]
+})
+
+const addItems = computed<DropdownMenuItem[][]>(() =>
+	addMenuReferenceMode.value ? referenceItems.value : defaultAddItems.value,
+)
 
 const visibilityItems = computed<DropdownMenuItem[][]>(() => [
 	noteVisibilityValues.map((value) => {
@@ -380,8 +483,40 @@ async function handleSend() {
 	</DefineEditorBody>
 	<DefineEditorFooter>
 		<div class="flex w-full items-center gap-1">
-			<UDropdownMenu :items="addItems" :content="{ align: 'start', side: 'top' }">
+			<UDropdownMenu
+				v-model:search-term="addMenuSearch"
+				:open="addMenuOpen"
+				:items="addItems"
+				:filter="addMenuFilter"
+				:filter-fields="['label']"
+				:ignore-filter="true"
+				:content="{ align: 'start', side: 'top' }"
+				@update:open="onAddMenuOpen"
+			>
 				<UButton :icon="appConfig.ui.icons.plus" color="neutral" variant="ghost" />
+				<template #empty>
+					<div class="flex items-center justify-center py-2 text-sm text-muted">
+						<UIcon
+							v-if="referenceLoading"
+							:name="appConfig.ui.icons.loading"
+							class="size-4 animate-spin"
+						/>
+						<span v-else>{{ $t('note.referenceEmpty') }}</span>
+					</div>
+				</template>
+				<template #content-bottom>
+					<div
+						v-if="addMenuReferenceMode && !referenceResults.length && !addMenuSearch.trim()"
+						class="px-2 py-3 text-sm text-muted"
+					>
+						<UIcon
+							v-if="referenceLoading"
+							:name="appConfig.ui.icons.loading"
+							class="size-4 animate-spin"
+						/>
+						<span v-else>{{ $t('note.referenceEmpty') }}</span>
+					</div>
+				</template>
 			</UDropdownMenu>
 			<NoteSpacePicker
 				:space-id="spaceId"

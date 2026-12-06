@@ -64,7 +64,7 @@ export default defineEventHandler(async (event) => {
 		.orderBy(sql`random()`)
 		.limit(query.limit)
 
-	const items = await notesWithRelations(rows)
+	const items = await notesWithRelations(rows, currentUser.id)
 
 	return {
 		items,

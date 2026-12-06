@@ -414,6 +414,7 @@ export const useNoteStore = defineStore('note', () => {
 								...note,
 								linkPreviews: winner.linkPreviews,
 								attachments: winner.attachments,
+								references: winner.references,
 							}
 						: note,
 				)
@@ -587,6 +588,7 @@ export const useNoteStore = defineStore('note', () => {
 			status: input.status ?? noteStatus.normal,
 			createdAt: now,
 			updatedAt: now,
+			references: { outgoing: [], incoming: [] },
 		}
 		notes.value = [note, ...notes.value]
 		enqueueFor(note, 'create', input.attachmentIds ?? attachments.map((item) => item.id))
@@ -617,6 +619,10 @@ export const useNoteStore = defineStore('note', () => {
 			visibility: body.visibility ?? previous.visibility,
 			status: body.status ?? previous.status,
 			updatedAt: new Date(),
+			references:
+				body.content === undefined
+					? previous.references
+					: { outgoing: [], incoming: previous.references?.incoming ?? [] },
 		}
 		notes.value = notes.value.map((note) => (note.id === id ? next : note))
 

@@ -8,6 +8,7 @@ import {
 } from '#server/utils/attachments'
 import { db } from '#server/utils/db'
 import { resolveNoteLinkPreviews } from '#server/utils/note-preview'
+import { noteReferenceSyncStatements, resolveNoteReferenceIds } from '#server/utils/note-references'
 import { resolveTagIdsForNames, tagLinkInserts } from '#server/utils/note-tags'
 import { assertOwnedSpace, findOwnedNote, noteWithRelations } from '#server/utils/notes'
 import { requireUser } from '#server/utils/session'
@@ -78,7 +79,7 @@ export default defineEventHandler(async (event) => {
 	// the winning row so the caller converges instead of retrying forever.
 	if (body.updatedAt !== undefined) {
 		const stamp = Math.min(body.updatedAt, Date.now())
-		if (stamp <= current.updatedAt.getTime()) return noteWithRelations(current)
+		if (stamp <= current.updatedAt.getTime()) return noteWithRelations(current, user.id)
 	}
 
 	const linkPreviews =
@@ -94,13 +95,17 @@ export default defineEventHandler(async (event) => {
 
 	const nextContent =
 		body.content !== undefined && body.content !== current.content ? body.content : undefined
-	const tagIds =
+	const [tagIds, referenceIds] =
 		nextContent !== undefined
-			? await resolveTagIdsForNames(user.id, extractTagNames(nextContent))
-			: undefined
+			? await Promise.all([
+					resolveTagIdsForNames(user.id, extractTagNames(nextContent)),
+					resolveNoteReferenceIds(user.id, nextContent),
+				])
+			: [undefined, undefined]
 	const tagStatements: BatchItem<'sqlite'>[] = tagIds
 		? [db.delete(noteTags).where(eq(noteTags.noteId, id)), ...tagLinkInserts(id, tagIds)]
 		: []
+	const referenceStatements = referenceIds ? noteReferenceSyncStatements(id, referenceIds) : []
 
 	const results = await db.batch([
 		db
@@ -119,6 +124,7 @@ export default defineEventHandler(async (event) => {
 			.where(and(eq(notes.id, id), eq(notes.userId, user.id)))
 			.returning(),
 		...tagStatements,
+		...referenceStatements,
 		...(attachmentPlan?.statements ?? []),
 	])
 	const [updated] = results[0] as (typeof notes.$inferSelect)[]
@@ -126,5 +132,5 @@ export default defineEventHandler(async (event) => {
 	if (attachmentPlan) await deleteStoredObjects(storage, attachmentPlan.removed)
 	const attachments = attachmentPlan ? await attachmentsForNote(id) : undefined
 
-	return noteWithRelations(updated!, { tagIds, attachments })
+	return noteWithRelations(updated!, user.id, { tagIds, attachments })
 })

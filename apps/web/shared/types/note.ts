@@ -16,6 +16,21 @@ export interface Note {
 	updatedAt: Date
 }
 
+export interface NoteReferencePreview {
+	id: string
+	excerpt: string
+	userId: string
+	spaceId: string | null
+	visibility: NoteVisibility
+	status: NoteStatus
+	updatedAt: Date
+}
+
+export interface NoteReferences {
+	outgoing: NoteReferencePreview[]
+	incoming: NoteReferencePreview[]
+}
+
 export interface Space {
 	id: string
 	name: string
@@ -176,10 +191,12 @@ export const listNotesQuerySchema = z.object({
 
 export type ListNotesQuery = z.output<typeof listNotesQuerySchema>
 
-export type NoteListItem = Note & { tagIds: string[] }
+export type NoteWithReferences = Note & { references?: NoteReferences }
 
-export type NoteViewItem = Note & { tagIds?: string[] }
+export type NoteListItem = NoteWithReferences & { tagIds: string[] }
 
-export type NoteWithTags = Note & { tagIds: string[] }
+export type NoteViewItem = NoteWithReferences & { tagIds?: string[] }
+
+export type NoteWithTags = NoteWithReferences & { tagIds: string[] }
 
 export type ListNotesResponse = { items: NoteListItem[]; nextCursor: string | null; total: number }

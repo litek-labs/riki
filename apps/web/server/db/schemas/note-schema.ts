@@ -138,6 +138,22 @@ export const noteTags = sqliteTable(
 	],
 )
 
+export const noteReferences = sqliteTable(
+	'note_references',
+	{
+		sourceNoteId: text('source_note_id')
+			.notNull()
+			.references(() => notes.id, { onDelete: 'cascade' }),
+		targetNoteId: text('target_note_id')
+			.notNull()
+			.references(() => notes.id, { onDelete: 'cascade' }),
+	},
+	(table) => [
+		primaryKey({ columns: [table.sourceNoteId, table.targetNoteId] }),
+		index('note_references_target_note_id_idx').on(table.targetNoteId),
+	],
+)
+
 const timestamps = {
 	createdAt: integer('created_at', { mode: 'timestamp_ms' })
 		.default(sql`(cast(unixepoch('subsecond') * 1000 as integer))`)

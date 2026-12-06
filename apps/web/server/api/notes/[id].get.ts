@@ -2,7 +2,8 @@ import { and, eq, getColumns } from 'drizzle-orm'
 import { notes, user } from '#server/db/schemas'
 import { attachmentsForNote } from '#server/utils/attachments'
 import { db } from '#server/utils/db'
-import { readableNoteCondition } from '#server/utils/notes'
+import { readableNoteCondition } from '#server/utils/note-access'
+import { referencesForNotes } from '#server/utils/note-references'
 import { requireUser } from '#server/utils/session'
 
 defineRouteMeta({
@@ -58,5 +59,13 @@ export default defineEventHandler(async (event) => {
 		.limit(1)
 
 	if (!note) throw createError({ statusCode: 404, statusMessage: 'Note not found' })
-	return { ...note, attachments: await attachmentsForNote(note.id) }
+	const [attachments, referencesByNote] = await Promise.all([
+		attachmentsForNote(note.id),
+		referencesForNotes([note.id], viewer.id),
+	])
+	return {
+		...note,
+		attachments,
+		references: referencesByNote.get(note.id) ?? { outgoing: [], incoming: [] },
+	}
 })

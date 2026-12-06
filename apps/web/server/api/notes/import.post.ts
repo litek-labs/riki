@@ -3,6 +3,12 @@ import { createSchemaFactory } from 'drizzle-orm/zod'
 import { z } from 'zod'
 import { notes, spaces } from '#server/db/schemas'
 import { db } from '#server/utils/db'
+import {
+	noteReferenceIdsForContent,
+	noteReferenceInsertStatements,
+	referencesForNotes,
+	resolveReadableReferenceIds,
+} from '#server/utils/note-references'
 import { dedupeTagNames, resolveTagIdsForNamesBulk, tagLinkInserts } from '#server/utils/note-tags'
 import { requireUser } from '#server/utils/session'
 import { readBodyZod } from '#server/utils/validation'
@@ -176,6 +182,24 @@ export default defineEventHandler(async (event) => {
 		}
 	})
 
+	const referenceIdsByNote = new Map<string, string[]>()
+	for (const note of prepared) {
+		const ids = await noteReferenceIdsForContent(note.content)
+		referenceIdsByNote.set(note.id, ids.slice(0, 50))
+	}
+	const preparedIds = new Set(prepared.map((note) => note.id))
+	const targetIds = [...new Set([...referenceIdsByNote.values()].flat())]
+	const existingReadable = await resolveReadableReferenceIds(
+		user.id,
+		targetIds.filter((id) => !preparedIds.has(id)),
+	)
+	const readableTargets = new Set([...preparedIds, ...existingReadable])
+	const referenceRows = prepared.flatMap((note) =>
+		(referenceIdsByNote.get(note.id) ?? [])
+			.filter((targetId) => readableTargets.has(targetId))
+			.map((targetNoteId) => ({ sourceNoteId: note.id, targetNoteId })),
+	)
+
 	const statements = prepared.flatMap((note) => [
 		db.insert(notes).values({
 			id: note.id,
@@ -193,6 +217,15 @@ export default defineEventHandler(async (event) => {
 		const [first, ...rest] = chunk
 		if (first) await db.batch([first, ...rest])
 	}
+	for (const chunk of chunkItems(noteReferenceInsertStatements(referenceRows), 50)) {
+		const [first, ...rest] = chunk
+		if (first) await db.batch([first, ...rest])
+	}
+
+	const referencesByNote = await referencesForNotes(
+		prepared.map((note) => note.id),
+		user.id,
+	)
 
 	setResponseStatus(event, 201)
 	return {
@@ -210,6 +243,7 @@ export default defineEventHandler(async (event) => {
 			createdAt: note.createdAt,
 			updatedAt: note.updatedAt,
 			tagIds: note.tagIds,
+			references: referencesByNote.get(note.id) ?? { outgoing: [], incoming: [] },
 		})),
 	}
 })

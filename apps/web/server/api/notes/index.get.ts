@@ -22,7 +22,8 @@ import {
 } from 'drizzle-orm'
 import { noteTags, notes, user, views } from '#server/db/schemas'
 import { db } from '#server/utils/db'
-import { notesWithRelations, readableNoteCondition } from '#server/utils/notes'
+import { readableNoteCondition } from '#server/utils/note-access'
+import { notesWithRelations } from '#server/utils/notes'
 import { getSessionUser } from '#server/utils/session'
 import { readQueryZod } from '#server/utils/validation'
 import { normalizeViewFilter } from '#server/utils/view-filter'
@@ -240,6 +241,33 @@ defineRouteMeta({
 							meta: { type: 'object', additionalProperties: true },
 						},
 					},
+					NoteReferencePreview: {
+						type: 'object',
+						required: ['id', 'excerpt', 'userId', 'spaceId', 'visibility', 'status', 'updatedAt'],
+						properties: {
+							id: { type: 'string' },
+							excerpt: { type: 'string' },
+							userId: { type: 'string' },
+							spaceId: { type: ['string', 'null'] },
+							visibility: { $ref: '#/components/schemas/NoteVisibility' },
+							status: { $ref: '#/components/schemas/NoteStatus' },
+							updatedAt: { type: 'string', format: 'date-time' },
+						},
+					},
+					NoteReferences: {
+						type: 'object',
+						required: ['outgoing', 'incoming'],
+						properties: {
+							outgoing: {
+								type: 'array',
+								items: { $ref: '#/components/schemas/NoteReferencePreview' },
+							},
+							incoming: {
+								type: 'array',
+								items: { $ref: '#/components/schemas/NoteReferencePreview' },
+							},
+						},
+					},
 					Note: {
 						type: 'object',
 						required: [
@@ -271,6 +299,7 @@ defineRouteMeta({
 							status: { $ref: '#/components/schemas/NoteStatus' },
 							createdAt: { type: 'string', format: 'date-time' },
 							updatedAt: { type: 'string', format: 'date-time' },
+							references: { $ref: '#/components/schemas/NoteReferences' },
 						},
 					},
 					NoteListItem: {
@@ -758,7 +787,7 @@ export default defineEventHandler(async (event) => {
 	])
 
 	const page = rows.slice(0, query.limit)
-	const items = await notesWithRelations(page)
+	const items = await notesWithRelations(page, viewerId)
 	const last = items[items.length - 1]
 	return {
 		items,

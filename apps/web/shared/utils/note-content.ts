@@ -1,8 +1,9 @@
+import type { LinkPreviewSource } from '../types/link-preview'
+import type { Token } from 'markdown-exit'
 import { textContent, visit } from '@comark/nuxt/utils'
 import { MarkdownExit } from 'markdown-exit'
-import type { Token } from 'markdown-exit'
-import type { LinkPreviewSource } from '../types/link-preview'
 import { cleanText, parseHttpUrl } from './link-preview'
+import { noteReferenceIdFromHref } from './note-reference'
 
 type MarkdownDocument = Parameters<typeof visit>[0]
 
@@ -14,6 +15,7 @@ export interface NoteImageSource {
 export interface NoteContentPlan {
 	sources: LinkPreviewSource[]
 	hasTitle: boolean
+	referenceIds: string[]
 }
 
 // Comark's post plugin runs after the parent render; parse images eagerly so SSR gallery and inline suppression agree.
@@ -65,6 +67,7 @@ function mergePreview(
 
 export function planNoteContent(document: MarkdownDocument): NoteContentPlan {
 	const sources = new Map<string, LinkPreviewSource>()
+	const referenceIds = new Set<string>()
 	visit(
 		document,
 		(node) => Array.isArray(node) && node[0] === 'a',
@@ -73,6 +76,11 @@ export function planNoteContent(document: MarkdownDocument): NoteContentPlan {
 			const attributes = node[1]
 			const href = attributes.href
 			if (typeof href !== 'string') return
+			const referenceId = noteReferenceIdFromHref(href)
+			if (referenceId) {
+				referenceIds.add(referenceId)
+				return
+			}
 			const url = parseHttpUrl(href)
 			if (!url) return
 			const label = cleanText(textContent(node), 300)
@@ -98,5 +106,6 @@ export function planNoteContent(document: MarkdownDocument): NoteContentPlan {
 		hasTitle:
 			(typeof title === 'string' && title.trim().length > 0) ||
 			document.nodes.some((node) => Array.isArray(node) && node[0] === 'h1'),
+		referenceIds: [...referenceIds],
 	}
 }

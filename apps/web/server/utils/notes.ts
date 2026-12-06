@@ -1,12 +1,11 @@
 import type { NoteAttachment } from '#shared/types/attachment'
-import type { NoteListItem } from '#shared/types/note'
-import type { SQL } from 'drizzle-orm'
-import { and, eq, ne, or } from 'drizzle-orm'
+import type { NoteListItem, NoteReferences } from '#shared/types/note'
+import { and, eq } from 'drizzle-orm'
 import { attachmentsForNote, attachmentsForNotes } from './attachments'
+import { referencesForNotes } from './note-references'
 import { tagIdsForNote, tagIdsForNotes } from './note-tags'
 import { notes, spaces } from '#server/db/schemas'
 import { db } from '#server/utils/db'
-import { noteStatus, noteVisibility } from '#shared/types/note'
 
 type NoteRow = typeof notes.$inferSelect
 
@@ -31,40 +30,44 @@ export async function findOwnedNote(id: string, userId: string, required = false
 	return note ?? null
 }
 
-export function readableNoteCondition(
-	viewerId: string | null,
-	options: { includeOthers?: boolean; excludeArchivedOthers?: boolean } = {},
-): SQL {
-	const { includeOthers = false, excludeArchivedOthers = false } = options
-	if (!viewerId) {
-		const anon = eq(notes.visibility, noteVisibility.public)
-		return excludeArchivedOthers ? and(anon, ne(notes.status, noteStatus.archived))! : anon
-	}
-	if (!includeOthers) return eq(notes.userId, viewerId)
-	const others = [ne(notes.userId, viewerId), ne(notes.visibility, noteVisibility.private)]
-	if (excludeArchivedOthers) others.push(ne(notes.status, noteStatus.archived))
-	return or(eq(notes.userId, viewerId), and(...others)!)!
-}
-
 export async function noteWithRelations(
 	note: NoteRow,
-	relations: { tagIds?: string[]; attachments?: NoteAttachment[] } = {},
+	viewerId: string | null,
+	relations: {
+		tagIds?: string[]
+		attachments?: NoteAttachment[]
+		references?: NoteReferences
+	} = {},
 ): Promise<NoteListItem> {
+	const references = relations.references ??
+		(await referencesForNotes([note.id], viewerId)).get(note.id) ?? {
+			outgoing: [],
+			incoming: [],
+		}
 	return {
 		...note,
 		tagIds: relations.tagIds ?? (await tagIdsForNote(note.id)),
 		attachments: relations.attachments ?? (await attachmentsForNote(note.id)),
+		references,
 	}
 }
 
-export async function notesWithRelations(rows: NoteRow[]): Promise<NoteListItem[]> {
-	const [tagIdsByNote, attachmentsByNote] = await Promise.all([
+export async function notesWithRelations(
+	rows: NoteRow[],
+	viewerId: string | null,
+): Promise<NoteListItem[]> {
+	const [tagIdsByNote, attachmentsByNote, referencesByNote] = await Promise.all([
 		tagIdsForNotes(rows.map((row) => row.id)),
 		attachmentsForNotes(rows.map((row) => row.id)),
+		referencesForNotes(
+			rows.map((row) => row.id),
+			viewerId,
+		),
 	])
 	return rows.map((row) => ({
 		...row,
 		tagIds: tagIdsByNote.get(row.id) ?? [],
 		attachments: attachmentsByNote.get(row.id) ?? [],
+		references: referencesByNote.get(row.id) ?? { outgoing: [], incoming: [] },
 	}))
 }

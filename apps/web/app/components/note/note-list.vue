@@ -38,6 +38,7 @@ const CHARS_PER_LINE = 44
 const LINE_HEIGHT = 24
 const MAX_CONTENT_HEIGHT = 500
 const PREVIEW_HEIGHT = 104
+const REFERENCE_ROW_HEIGHT = 40
 
 function estimateNoteHeight(note: NoteViewItem, linkPreviews: boolean) {
 	const lines = note.content.split('\n').reduce((total, line) => {
@@ -52,11 +53,14 @@ function estimateNoteHeight(note: NoteViewItem, linkPreviews: boolean) {
 		}
 		return total + (kind === 'audio' ? 64 : 48)
 	}, 0)
+	const referenceCount =
+		(note.references?.outgoing.length ?? 0) + (note.references?.incoming.length ?? 0)
 	return (
 		96 +
 		Math.min(MAX_CONTENT_HEIGHT, lines * LINE_HEIGHT) +
 		attachmentHeight +
-		(hasPreview ? PREVIEW_HEIGHT : 0)
+		(hasPreview ? PREVIEW_HEIGHT : 0) +
+		(referenceCount ? referenceCount * REFERENCE_ROW_HEIGHT + 8 : 0)
 	)
 }
 

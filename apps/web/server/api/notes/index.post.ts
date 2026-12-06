@@ -3,6 +3,7 @@ import { notes } from '#server/db/schemas'
 import { assertAttachable, attachAttachments } from '#server/utils/attachments'
 import { db } from '#server/utils/db'
 import { resolveNoteLinkPreviews } from '#server/utils/note-preview'
+import { noteReferenceStatements, resolveNoteReferenceIds } from '#server/utils/note-references'
 import { resolveTagIdsForNames, tagLinkInserts } from '#server/utils/note-tags'
 import { assertOwnedSpace, findOwnedNote, noteWithRelations } from '#server/utils/notes'
 import { requireUser } from '#server/utils/session'
@@ -64,7 +65,7 @@ export default defineEventHandler(async (event) => {
 				const ids = await assertAttachable(user.id, body.attachmentIds, existing.id)
 				await db.batch([attachAttachments(existing.id, user.id, ids)])
 			}
-			return noteWithRelations(existing)
+			return noteWithRelations(existing, user.id)
 		}
 		const [foreign] = await db
 			.select({ id: notes.id })
@@ -75,9 +76,10 @@ export default defineEventHandler(async (event) => {
 	}
 
 	const noteId = body.id ?? newId()
-	const [tagIds, linkPreviews, attachmentIds] = await Promise.all([
+	const [tagIds, linkPreviews, referenceIds, attachmentIds] = await Promise.all([
 		resolveTagIdsForNames(user.id, extractTagNames(body.content)),
 		resolveNoteLinkPreviews(body.content),
+		resolveNoteReferenceIds(user.id, body.content),
 		body.attachmentIds ? assertAttachable(user.id, body.attachmentIds) : [],
 	])
 
@@ -95,10 +97,11 @@ export default defineEventHandler(async (event) => {
 			})
 			.returning(),
 		...tagLinkInserts(noteId, tagIds),
+		...noteReferenceStatements(noteId, referenceIds),
 		...(attachmentIds.length ? [attachAttachments(noteId, user.id, attachmentIds)] : []),
 	])
 
 	setResponseStatus(event, 201)
 	setResponseHeader(event, 'Location', `/api/notes/${noteId}`)
-	return noteWithRelations(noteRows[0]!, { tagIds })
+	return noteWithRelations(noteRows[0]!, user.id, { tagIds })
 })
