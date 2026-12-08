@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { ApiKey } from '@better-auth/api-key'
+import { formatAbsoluteTime } from '~/utils/time'
 
 definePageMeta({ layout: false, title: 'settings.apiKeys.label' })
 useSeoMeta({ title: $t('settings.apiKeys.label') })
@@ -34,23 +35,22 @@ watch(createdOpen, (open) => {
 	if (!open) createdKey.value = null
 })
 
-function formatDateTime(value: string | Date) {
-	return new Intl.DateTimeFormat(resolveLocale(locale.value), {
-		dateStyle: 'medium',
-		timeStyle: 'short',
-	}).format(new Date(value))
-}
-
 function keyExpiry(key: ApiKeyItem) {
 	return key.expiresAt
-		? t('settings.apiKeys.expiresAt', { date: formatDateTime(key.expiresAt) })
+		? t('settings.apiKeys.expiresAt', {
+				date: formatAbsoluteTime(key.expiresAt, locale.value),
+			})
 		: t('settings.apiKeys.neverExpires')
 }
 
 function keyMeta(key: ApiKeyItem) {
-	const lines = [t('common.createdAt', { time: formatDateTime(key.createdAt) })]
+	const lines = [t('common.createdAt', { time: formatAbsoluteTime(key.createdAt, locale.value) })]
 	if (key.lastRequest)
-		lines.push(t('settings.apiKeys.lastUsedAt', { date: formatDateTime(key.lastRequest) }))
+		lines.push(
+			t('settings.apiKeys.lastUsedAt', {
+				date: formatAbsoluteTime(key.lastRequest, locale.value),
+			}),
+		)
 	if (key.requestCount > 0)
 		lines.push(t('settings.apiKeys.requestCount', { count: key.requestCount }))
 	return lines.join('\n')

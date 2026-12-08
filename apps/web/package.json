@@ -9,17 +9,18 @@
 		"typecheck": "nuxt typecheck",
 		"tauri": "tauri",
 		"postinstall": "nuxt prepare",
-		"db:push": "drizzle-kit push",
 		"db:generate": "drizzle-kit generate",
-		"db:migrate": "drizzle-kit migrate",
-		"db:studio": "drizzle-kit studio"
+		"db:migrate": "wrangler d1 migrations apply DB --local",
+		"db:migrate:remote": "wrangler d1 migrations apply DB --remote",
+		"cf-typegen": "wrangler types --include-runtime=false"
 	},
 	"dependencies": {
 		"@better-auth/api-key": "catalog:auth",
 		"@better-auth/drizzle-adapter": "catalog:auth",
-		"@libsql/client": "catalog:db",
+		"@modelcontextprotocol/server": "catalog:util",
 		"@nuxt/ui": "catalog:nuxt",
 		"@pinia/nuxt": "catalog:nuxt",
+		"@riki/ui": "workspace:*",
 		"@tauri-apps/api": "catalog:tauri",
 		"@tauri-apps/plugin-opener": "catalog:tauri",
 		"@tauri-store/pinia": "catalog:tauri",
@@ -41,6 +42,7 @@
 		"zod": "catalog:util"
 	},
 	"devDependencies": {
+		"@cloudflare/workers-types": "catalog:tooling",
 		"@comark/nuxt": "catalog:editor",
 		"@iconify-json/ph": "catalog:ui",
 		"@nuxtjs/i18n": "catalog:nuxt",
@@ -50,6 +52,7 @@
 		"drizzle-kit": "catalog:db",
 		"nuxt": "catalog:nuxt",
 		"typescript": "catalog:tooling",
-		"vue-tsc": "catalog:tooling"
+		"vue-tsc": "catalog:tooling",
+		"wrangler": "catalog:tooling"
 	}
 }

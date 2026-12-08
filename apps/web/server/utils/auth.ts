@@ -1,13 +1,13 @@
-import process from 'node:process'
-import { betterAuth } from 'better-auth'
-import { drizzleAdapter } from '@better-auth/drizzle-adapter/relations-v2'
-import { admin, username } from 'better-auth/plugins'
 import { apiKey } from '@better-auth/api-key'
-import { db } from '#server/utils/db'
+import { drizzleAdapter } from '@better-auth/drizzle-adapter/relations-v2'
+import { betterAuth } from 'better-auth'
+import { admin, username } from 'better-auth/plugins'
 import * as authSchema from '#server/db/schemas/auth-schema'
+import { db } from '#server/utils/db'
 
 export const auth = betterAuth({
-	baseURL: process.env.NUXT_PUBLIC_SITE_URL as string,
+	baseURL: process.env.NUXT_PUBLIC_SITE_URL,
+	secret: process.env.BETTER_AUTH_SECRET,
 	database: drizzleAdapter(db, {
 		provider: 'sqlite',
 		schema: authSchema,
@@ -20,11 +20,5 @@ export const auth = betterAuth({
 		},
 		deleteUser: { enabled: true },
 	},
-	plugins: [
-		admin(),
-		apiKey({
-			enableSessionForAPIKeys: true,
-		}),
-		username(),
-	],
+	plugins: [admin(), apiKey(), username()],
 })

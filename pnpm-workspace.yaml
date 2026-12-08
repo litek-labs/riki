@@ -6,6 +6,8 @@ catalogs:
   nuxt:
     nuxt: ^4.6.2
     '@nuxt/ui': ^4.12.0
+    '@nuxt/icon': ^2.5.1
+    '@nuxt/kit': ^4.6.1
     '@nuxtjs/i18n': ^10.6.0
     '@pinia/nuxt': ^1.0.3
 
@@ -13,9 +15,15 @@ catalogs:
     '@iconify-json/ph': ^1.2.2
     'tailwind-variants': ^3.3.1
 
+  components:
+    '@ui-sdk/core': ^0.1.0-beta.23
+    '@ui-sdk/vue': ^0.1.0-beta.23
+
   tooling:
     typescript: ^6.0.0
     vue-tsc: ^3.1.0
+    wrangler: ^4.171.1
+    '@cloudflare/workers-types': ^5.20261207.1
 
   vue:
     vue: ^3.5.44
@@ -26,9 +34,12 @@ catalogs:
     '@vueuse/nuxt': ^15.0.0
 
   auth:
-    better-auth: ^1.7.5
-    '@better-auth/api-key': ^1.7.5
-    '@better-auth/drizzle-adapter': ^1.7.5
+    better-auth: ^1.7.29
+    '@better-auth/api-key': ^1.7.29
+    '@better-auth/drizzle-adapter': ^1.7.29
+    '@better-auth/mcp': ^1.7.29
+    '@better-auth/cimd': ^1.7.29
+    '@better-auth/oauth-provider': 1.7.29
 
   db:
     drizzle-orm: 1.0.0-rc.4
@@ -43,15 +54,25 @@ catalogs:
 
   editor:
     '@tiptap/core': 3.31.3
+    '@tiptap/extension-bubble-menu': 3.31.3
+    '@tiptap/extension-code': 3.31.3
+    '@tiptap/extension-floating-menu': 3.31.3
+    '@tiptap/extension-horizontal-rule': 3.31.3
+    '@tiptap/extension-image': 3.31.3
     '@tiptap/extension-list': 3.31.3
     '@tiptap/extension-mention': 3.31.3
+    '@tiptap/extension-placeholder': 3.31.3
     '@tiptap/markdown': 3.31.3
+    '@tiptap/pm': 3.31.3
     '@tiptap/starter-kit': 3.31.3
+    '@tiptap/suggestion': 3.31.3
+    '@tiptap/vue-3': 3.31.3
     '@comark/nuxt': 0.7.0
     'markdown-exit': 1.1.0-beta.2
 
   util:
     aws4fetch: ^1.0.20
+    '@modelcontextprotocol/server': 2.4.0
     nanoid: ^6.0.1
     zod: ^4.6.5
 

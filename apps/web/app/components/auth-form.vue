@@ -13,7 +13,7 @@ const props = defineProps<{
 	/** Action name shown in the failure toast, e.g. "Sign in" */
 	action: string
 	/** Runs the better-auth call, resolves with its `{ error }` result */
-	handler: (data: T) => Promise<{ error: { message?: string } | null }>
+	handler: (data: T) => Promise<{ error: { message?: string } | null; data?: unknown }>
 }>()
 
 const { t } = useI18n()
@@ -53,12 +53,24 @@ async function signInWithSocial(provider: 'google' | 'github') {
 	if (error) failToast(error.message)
 }
 
+function redirectUrl(data: unknown) {
+	if (!data || typeof data !== 'object') return null
+	if (!('redirect' in data) || data.redirect !== true) return null
+	if (!('url' in data) || typeof data.url !== 'string') return null
+	return data.url
+}
+
 async function onSubmit(event: FormSubmitEvent<T>) {
 	loading.value = true
 	try {
-		const { error } = await props.handler(event.data)
-		if (error) {
-			failToast(error.message)
+		const result = await props.handler(event.data)
+		if (result.error) {
+			failToast(result.error.message)
+			return
+		}
+		const url = redirectUrl(result.data)
+		if (url) {
+			await navigateTo(url, { external: true })
 			return
 		}
 		await navigateTo('/')

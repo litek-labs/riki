@@ -1,6 +1,6 @@
-import { createAuthClient } from 'better-auth/vue'
-import { adminClient, usernameClient } from 'better-auth/client/plugins'
 import { apiKeyClient } from '@better-auth/api-key/client'
+import { adminClient, usernameClient } from 'better-auth/client/plugins'
+import { createAuthClient } from 'better-auth/vue'
 
 function createClient(headers?: Record<string, string | undefined>) {
 	const cleanHeaders = headers
