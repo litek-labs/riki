@@ -24,13 +24,14 @@ import { noteTags, notes, user, views } from '#server/db/schemas'
 import { db } from '#server/utils/db'
 import { readableNoteCondition } from '#server/utils/note-access'
 import { notesWithRelations } from '#server/utils/notes'
-import { getSessionUser } from '#server/utils/session'
+import { apiKeyFromHeaders, getSessionUser, requireApiKey } from '#server/utils/session'
 import { readQueryZod } from '#server/utils/validation'
 import { normalizeViewFilter } from '#server/utils/view-filter'
 import { listNotesQuerySchema, noteSort, noteStatus } from '#shared/types/note'
 
 defineRouteMeta({
 	openAPI: {
+		security: [{ apiKey: [] }, {}],
 		tags: ['Notes'],
 		description:
 			'Lists notes visible to the caller. Anonymous callers only see public notes from non-banned users; signed-in callers see their own notes, unless a visibility filter widens the result to non-private notes from other users. Archived notes are never served.',
@@ -643,7 +644,10 @@ function viewFilterCondition(
 
 export default defineEventHandler(async (event) => {
 	const query = await readQueryZod(event, listNotesQuerySchema)
-	const viewerId = (await getSessionUser(event))?.id ?? null
+	const viewer = apiKeyFromHeaders(event.headers)
+		? await requireApiKey(event, { notes: ['read'] })
+		: await getSessionUser(event)
+	const viewerId = viewer?.id ?? null
 
 	const viewsById = new Map<string, ViewFilter>()
 	if ((query.viewIds?.length || query.notViewIds?.length) && viewerId) {

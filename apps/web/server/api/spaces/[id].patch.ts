@@ -2,11 +2,12 @@ import { and, eq } from 'drizzle-orm'
 import { spaces } from '#server/db/schemas'
 import { db } from '#server/utils/db'
 import { updateSpaceBodySchema } from '#server/utils/request-schemas'
-import { requireUser } from '#server/utils/session'
+import { requireApiKey } from '#server/utils/session'
 import { readBodyZod } from '#server/utils/validation'
 
 defineRouteMeta({
 	openAPI: {
+		security: [{ apiKey: [] }],
 		tags: ['Spaces'],
 		description: 'Renames a space and optionally updates its icon.',
 		parameters: [
@@ -48,7 +49,7 @@ defineRouteMeta({
 })
 
 export default defineEventHandler(async (event) => {
-	const user = await requireUser(event)
+	const user = await requireApiKey(event, { spaces: ['write'] })
 	const id = getRouterParam(event, 'id')
 	if (!id) throw createError({ statusCode: 400, statusMessage: 'Validation failed' })
 

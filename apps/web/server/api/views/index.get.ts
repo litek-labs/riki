@@ -1,11 +1,12 @@
-import { db } from '#server/utils/db'
-import { views } from '#server/db/schemas'
-import { requireUser } from '#server/utils/session'
-import { normalizeViewFilter } from '#server/utils/view-filter'
 import { asc, eq } from 'drizzle-orm'
+import { views } from '#server/db/schemas'
+import { db } from '#server/utils/db'
+import { requireApiKey } from '#server/utils/session'
+import { normalizeViewFilter } from '#server/utils/view-filter'
 
 defineRouteMeta({
 	openAPI: {
+		security: [{ apiKey: [] }],
 		tags: ['Views'],
 		description:
 			'Lists your saved views in sidebar order. Filters are normalized before being returned.',
@@ -27,7 +28,7 @@ defineRouteMeta({
 })
 
 export default defineEventHandler(async (event) => {
-	const user = await requireUser(event)
+	const user = await requireApiKey(event, { views: ['read'] })
 	const rows = await db
 		.select()
 		.from(views)

@@ -2,6 +2,7 @@ import type { AuthInfo } from '@modelcontextprotocol/server'
 import { McpServer, createMcpHandler } from '@modelcontextprotocol/server'
 import { createError, defineEventHandler } from 'nuxt/server'
 import * as z from 'zod'
+import { apiKeyFromHeaders } from '#server/utils/session'
 
 const handler = createMcpHandler(
 	() => {
@@ -17,19 +18,20 @@ const handler = createMcpHandler(
 )
 
 async function authenticate(request: Request): Promise<AuthInfo | null> {
-	const token = request.headers.get('authorization')?.replace(/^Bearer\s+/i, '')
+	const token = apiKeyFromHeaders(request.headers)
 	if (!token) return null
 	const { valid, key } = await auth.api.verifyApiKey({ body: { key: token } })
 	if (!valid || !key) return null
-	const scopes = Object.entries(key.permissions ?? {}).flatMap(([resource, actions]) =>
-		actions.map((action) => `${resource}:${action}`),
-	)
 	return {
 		token,
 		clientId: key.id,
-		scopes,
+		scopes: [],
 		expiresAt: key.expiresAt ? Math.floor(new Date(key.expiresAt).getTime() / 1000) : undefined,
-		extra: { userId: key.referenceId, apiKeyId: key.id },
+		extra: {
+			userId: key.referenceId,
+			apiKeyId: key.id,
+			permissions: key.permissions ?? {},
+		},
 	}
 }
 

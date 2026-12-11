@@ -210,6 +210,25 @@
 			"lastUsedAt": "Last used {date}",
 			"requestCount": "Requests {count}",
 			"days": "Days",
+			"permissions": "Permissions",
+			"permissionsDescription": "Controls what this key can do through the REST API and MCP.",
+			"permissionResources": {
+				"notes": "Notes",
+				"spaces": "Spaces",
+				"tags": "Tags",
+				"views": "Views",
+				"sidebar": "Sidebar",
+				"attachments": "Attachments",
+				"links": "Link previews"
+			},
+			"permissionActions": {
+				"read": "Read",
+				"create": "Create",
+				"edit": "Edit content",
+				"organize": "Change status, space, or visibility",
+				"delete": "Delete",
+				"write": "Create and edit"
+			},
 			"show": "Show key",
 			"hide": "Hide key",
 			"created": "API key created",

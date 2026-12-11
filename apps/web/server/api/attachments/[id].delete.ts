@@ -1,11 +1,12 @@
-import { db } from '#server/utils/db'
-import { attachments } from '#server/db/schemas'
-import { requireUser } from '#server/utils/session'
-import { deleteObject, isObjectStorageConfigured } from '#server/utils/storage'
 import { and, eq } from 'drizzle-orm'
+import { attachments } from '#server/db/schemas'
+import { db } from '#server/utils/db'
+import { requireApiKey } from '#server/utils/session'
+import { deleteObject, isObjectStorageConfigured } from '#server/utils/storage'
 
 defineRouteMeta({
 	openAPI: {
+		security: [{ apiKey: [] }],
 		tags: ['Attachments'],
 		description: 'Deletes an attachment you own and its stored object.',
 		parameters: [
@@ -43,7 +44,7 @@ defineRouteMeta({
 })
 
 export default defineEventHandler(async (event) => {
-	const user = await requireUser(event)
+	const user = await requireApiKey(event, { attachments: ['delete'] })
 	const id = getRouterParam(event, 'id')
 	if (!id) throw createError({ statusCode: 400, statusMessage: 'Validation failed' })
 

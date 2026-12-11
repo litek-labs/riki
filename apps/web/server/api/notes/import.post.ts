@@ -10,13 +10,14 @@ import {
 	resolveReadableReferenceIds,
 } from '#server/utils/note-references'
 import { dedupeTagNames, resolveTagIdsForNamesBulk, tagLinkInserts } from '#server/utils/note-tags'
-import { requireUser } from '#server/utils/session'
+import { requireApiKey } from '#server/utils/session'
 import { readBodyZod } from '#server/utils/validation'
 import { newId } from '#shared/utils/id'
 import { extractTagNames } from '#shared/utils/tag'
 
 defineRouteMeta({
 	openAPI: {
+		security: [{ apiKey: [] }],
 		tags: ['Notes'],
 		description:
 			'Imports notes from a JSON array exported by Riki. Existing note ids are skipped, tag names are re-resolved from content, and attachments and link previews are not imported.',
@@ -117,7 +118,7 @@ function clampImportDate(value: Date | undefined, now: Date) {
 }
 
 export default defineEventHandler(async (event) => {
-	const user = await requireUser(event)
+	const user = await requireApiKey(event, { notes: ['create'] })
 	const body = await readBodyZod(event, importNotesBodySchema)
 
 	const requestedIds = [...new Set(body.flatMap((note) => (note.id ? [note.id] : [])))]

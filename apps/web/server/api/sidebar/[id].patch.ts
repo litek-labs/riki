@@ -2,12 +2,13 @@ import { and, eq } from 'drizzle-orm'
 import { sidebar } from '#server/db/schemas'
 import { db } from '#server/utils/db'
 import { reorderSidebarBodySchema } from '#server/utils/request-schemas'
-import { requireUser } from '#server/utils/session'
+import { requireApiKey } from '#server/utils/session'
 import { reorderSidebar } from '#server/utils/sidebar'
 import { readBodyZod } from '#server/utils/validation'
 
 defineRouteMeta({
 	openAPI: {
+		security: [{ apiKey: [] }],
 		tags: ['Sidebar'],
 		description:
 			'Moves a sidebar entry to a target index, shifting the other entries to fill the gap.',
@@ -50,7 +51,7 @@ defineRouteMeta({
 })
 
 export default defineEventHandler(async (event) => {
-	const user = await requireUser(event)
+	const user = await requireApiKey(event, { sidebar: ['write'] })
 
 	const id = getRouterParam(event, 'id')
 	if (!id) throw createError({ statusCode: 400, statusMessage: 'Validation failed' })

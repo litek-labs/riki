@@ -1,10 +1,11 @@
-import { db } from '#server/utils/db'
-import { sidebar } from '#server/db/schemas'
-import { requireUser } from '#server/utils/session'
 import { asc, eq } from 'drizzle-orm'
+import { sidebar } from '#server/db/schemas'
+import { db } from '#server/utils/db'
+import { requireApiKey } from '#server/utils/session'
 
 defineRouteMeta({
 	openAPI: {
+		security: [{ apiKey: [] }],
 		tags: ['Sidebar'],
 		description: 'Lists your pinned sidebar entries (views, spaces, and tags) in order.',
 		responses: {
@@ -25,6 +26,6 @@ defineRouteMeta({
 })
 
 export default defineEventHandler(async (event) => {
-	const user = await requireUser(event)
+	const user = await requireApiKey(event, { sidebar: ['read'] })
 	return db.select().from(sidebar).where(eq(sidebar.userId, user.id)).orderBy(asc(sidebar.position))
 })

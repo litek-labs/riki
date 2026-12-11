@@ -1,12 +1,13 @@
 import { spaces } from '#server/db/schemas'
 import { db } from '#server/utils/db'
 import { createSpaceBodySchema } from '#server/utils/request-schemas'
-import { requireUser } from '#server/utils/session'
+import { requireApiKey } from '#server/utils/session'
 import { readBodyZod } from '#server/utils/validation'
 import { newId } from '#shared/utils/id'
 
 defineRouteMeta({
 	openAPI: {
+		security: [{ apiKey: [] }],
 		tags: ['Spaces'],
 		description: 'Creates a space for the signed-in user.',
 		requestBody: {
@@ -35,7 +36,7 @@ defineRouteMeta({
 })
 
 export default defineEventHandler(async (event) => {
-	const user = await requireUser(event)
+	const user = await requireApiKey(event, { spaces: ['write'] })
 	const body = await readBodyZod(event, createSpaceBodySchema)
 
 	const spaceId = newId()

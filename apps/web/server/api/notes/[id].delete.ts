@@ -3,11 +3,12 @@ import { attachments, noteTags, notes } from '#server/db/schemas'
 import { attachmentStorageKeysForNote, deleteStoredObjects } from '#server/utils/attachments'
 import { db } from '#server/utils/db'
 import { findOwnedNote } from '#server/utils/notes'
-import { requireUser } from '#server/utils/session'
+import { requireApiKey } from '#server/utils/session'
 import { requireObjectStorageConfig } from '#server/utils/storage'
 
 defineRouteMeta({
 	openAPI: {
+		security: [{ apiKey: [] }],
 		tags: ['Notes'],
 		description:
 			'Permanently deletes a note you own, along with its tag links. This is not idempotent: a second call returns 404.',
@@ -46,7 +47,7 @@ defineRouteMeta({
 })
 
 export default defineEventHandler(async (event) => {
-	const user = await requireUser(event)
+	const user = await requireApiKey(event, { notes: ['delete'] })
 
 	const id = getRouterParam(event, 'id')
 	if (!id) throw createError({ statusCode: 400, statusMessage: 'Validation failed' })

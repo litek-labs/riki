@@ -12,6 +12,7 @@ const querySchema = z.object({
 
 defineRouteMeta({
 	openAPI: {
+		security: [{ apiKey: [] }],
 		tags: ['Link previews'],
 		description:
 			'Fetches and resolves metadata for an http(s) URL. Private/blocked hosts, unsupported ports, and non-HTML responses fail with 502. Results are cached in memory for six hours.',
@@ -47,7 +48,7 @@ defineRouteMeta({
 })
 
 export default defineEventHandler(async (event) => {
-	await requireUser(event)
+	await requireApiKey(event, { links: ['read'] })
 	const query = await readQueryZod(event, querySchema)
 	const preview = await resolveLinkPreview(query.url)
 	if (!preview) throw createError({ statusCode: 502, statusMessage: 'Preview unavailable' })

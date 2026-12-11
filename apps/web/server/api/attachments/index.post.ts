@@ -2,12 +2,13 @@ import { attachments } from '#server/db/schemas'
 import { attachmentColumns } from '#server/utils/attachments'
 import { db } from '#server/utils/db'
 import { createAttachmentBodySchema } from '#server/utils/request-schemas'
-import { requireUser } from '#server/utils/session'
+import { requireApiKey } from '#server/utils/session'
 import { createObjectUpload, isObjectStorageConfigured } from '#server/utils/storage'
 import { readBodyZod } from '#server/utils/validation'
 
 defineRouteMeta({
 	openAPI: {
+		security: [{ apiKey: [] }],
 		tags: ['Attachments'],
 		description:
 			'Creates an attachment record and signs a direct S3 PUT upload. The client uploads the bytes itself with the returned uploadUrl, then attaches the attachment to a note by sending its id in the note body.',
@@ -45,7 +46,7 @@ defineRouteMeta({
 })
 
 export default defineEventHandler(async (event) => {
-	const user = await requireUser(event)
+	const user = await requireApiKey(event, { attachments: ['write'] })
 	const body = await readBodyZod(event, createAttachmentBodySchema)
 	const config = useRuntimeConfig(event).s3
 	if (!isObjectStorageConfigured(config)) {

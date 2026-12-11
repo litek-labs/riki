@@ -1,3 +1,4 @@
+import type { ApiKeyPermissions } from '#shared/types/api-key'
 import type { BatchItem } from 'drizzle-orm/batch'
 import { and, eq } from 'drizzle-orm'
 import { noteTags, notes } from '#server/db/schemas'
@@ -11,13 +12,14 @@ import { resolveNoteLinkPreviews } from '#server/utils/note-preview'
 import { noteReferenceSyncStatements, resolveNoteReferenceIds } from '#server/utils/note-references'
 import { resolveTagIdsForNames, tagLinkInserts } from '#server/utils/note-tags'
 import { assertOwnedSpace, findOwnedNote, noteWithRelations } from '#server/utils/notes'
-import { requireUser } from '#server/utils/session'
+import { requireApiKey } from '#server/utils/session'
 import { readBodyZod } from '#server/utils/validation'
 import { updateNoteBodySchema } from '#shared/types/note'
 import { extractTagNames } from '#shared/utils/tag'
 
 defineRouteMeta({
 	openAPI: {
+		security: [{ apiKey: [] }],
 		tags: ['Notes'],
 		description:
 			'Partially updates a note you own. If updatedAt is supplied it is clamped to server time; when the client stamp is not newer than the stored note, the current note is returned unchanged (last-write-wins for sync clients).',
@@ -61,12 +63,15 @@ defineRouteMeta({
 })
 
 export default defineEventHandler(async (event) => {
-	const user = await requireUser(event)
-
 	const id = getRouterParam(event, 'id')
 	if (!id) throw createError({ statusCode: 400, statusMessage: 'Validation failed' })
 
 	const body = await readBodyZod(event, updateNoteBodySchema)
+	const required: ApiKeyPermissions = {}
+	if (body.content !== undefined || body.attachmentIds !== undefined) required.notes = ['edit']
+	if (body.status !== undefined || body.spaceId !== undefined || body.visibility !== undefined)
+		required.notes = [...(required.notes ?? []), 'organize']
+	const user = await requireApiKey(event, required)
 
 	if (body.spaceId) await assertOwnedSpace(user.id, body.spaceId)
 

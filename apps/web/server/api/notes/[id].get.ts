@@ -4,10 +4,11 @@ import { attachmentsForNote } from '#server/utils/attachments'
 import { db } from '#server/utils/db'
 import { readableNoteCondition } from '#server/utils/note-access'
 import { referencesForNotes } from '#server/utils/note-references'
-import { requireUser } from '#server/utils/session'
+import { requireApiKey } from '#server/utils/session'
 
 defineRouteMeta({
 	openAPI: {
+		security: [{ apiKey: [] }],
 		tags: ['Notes'],
 		description:
 			'Fetches one note. Owners always see their note. Others only see non-archived public or protected notes; private notes and missing/foreign notes all return the same 404.',
@@ -38,7 +39,7 @@ defineRouteMeta({
 })
 
 export default defineEventHandler(async (event) => {
-	const viewer = await requireUser(event)
+	const viewer = await requireApiKey(event, { notes: ['read'] })
 	const id = getRouterParam(event, 'id')
 	if (!id) throw createError({ statusCode: 404, statusMessage: 'Note not found' })
 

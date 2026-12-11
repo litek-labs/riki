@@ -1,10 +1,11 @@
-import { db } from '#server/utils/db'
-import { noteTags, tags } from '#server/db/schemas'
-import { requireUser } from '#server/utils/session'
 import { and, eq } from 'drizzle-orm'
+import { noteTags, tags } from '#server/db/schemas'
+import { db } from '#server/utils/db'
+import { requireApiKey } from '#server/utils/session'
 
 defineRouteMeta({
 	openAPI: {
+		security: [{ apiKey: [] }],
 		tags: ['Tags'],
 		description: 'Deletes a tag and removes it from all your notes.',
 		parameters: [
@@ -42,7 +43,7 @@ defineRouteMeta({
 })
 
 export default defineEventHandler(async (event) => {
-	const user = await requireUser(event)
+	const user = await requireApiKey(event, { tags: ['delete'] })
 	const id = getRouterParam(event, 'id')
 	if (!id) throw createError({ statusCode: 400, statusMessage: 'Validation failed' })
 

@@ -2,11 +2,12 @@ import { asc, eq, sql } from 'drizzle-orm'
 import { sidebar } from '#server/db/schemas'
 import { db } from '#server/utils/db'
 import { pinSidebarBodySchema } from '#server/utils/request-schemas'
-import { requireUser } from '#server/utils/session'
+import { requireApiKey } from '#server/utils/session'
 import { readBodyZod } from '#server/utils/validation'
 
 defineRouteMeta({
 	openAPI: {
+		security: [{ apiKey: [] }],
 		tags: ['Sidebar'],
 		description:
 			'Pins a view, space, or tag to the bottom of your sidebar. Duplicate pins are ignored.',
@@ -40,7 +41,7 @@ defineRouteMeta({
 })
 
 export default defineEventHandler(async (event) => {
-	const user = await requireUser(event)
+	const user = await requireApiKey(event, { sidebar: ['write'] })
 	const body = await readBodyZod(event, pinSidebarBodySchema)
 
 	const [max] = await db

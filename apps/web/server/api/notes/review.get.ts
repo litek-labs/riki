@@ -3,12 +3,13 @@ import { z } from 'zod'
 import { notes, user } from '#server/db/schemas'
 import { db } from '#server/utils/db'
 import { notesWithRelations } from '#server/utils/notes'
-import { requireUser } from '#server/utils/session'
+import { requireApiKey } from '#server/utils/session'
 import { readQueryZod } from '#server/utils/validation'
 import { noteStatus } from '#shared/types/note'
 
 defineRouteMeta({
 	openAPI: {
+		security: [{ apiKey: [] }],
 		tags: ['Notes'],
 		description:
 			'Returns a random sample of your own non-archived notes (normal, later, pinned), suitable for a daily review.',
@@ -40,7 +41,7 @@ defineRouteMeta({
 })
 
 export default defineEventHandler(async (event) => {
-	const currentUser = await requireUser(event)
+	const currentUser = await requireApiKey(event, { notes: ['read'] })
 	const query = await readQueryZod(
 		event,
 		z.object({

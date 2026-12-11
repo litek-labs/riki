@@ -1,12 +1,13 @@
-import { db } from '#server/utils/db'
-import { notes, noteTags, tags } from '#server/db/schemas'
-import { listTagsQuerySchema } from '#shared/types/tag'
-import { noteStatus } from '#shared/types/note'
-import { requireUser } from '#server/utils/session'
 import { and, asc, desc, eq, inArray, like, sql } from 'drizzle-orm'
+import { notes, noteTags, tags } from '#server/db/schemas'
+import { db } from '#server/utils/db'
+import { requireApiKey } from '#server/utils/session'
+import { noteStatus } from '#shared/types/note'
+import { listTagsQuerySchema } from '#shared/types/tag'
 
 defineRouteMeta({
 	openAPI: {
+		security: [{ apiKey: [] }],
 		tags: ['Tags'],
 		description:
 			'Lists your tags ordered by usage. usageCount counts normal and pinned notes only.',
@@ -46,7 +47,7 @@ defineRouteMeta({
 })
 
 export default defineEventHandler(async (event) => {
-	const user = await requireUser(event)
+	const user = await requireApiKey(event, { tags: ['read'] })
 	const query = await readQueryZod(event, listTagsQuerySchema)
 
 	const keyword = query.q?.replace(/[%_]/g, '')

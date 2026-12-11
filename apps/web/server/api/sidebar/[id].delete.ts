@@ -1,11 +1,12 @@
-import { db } from '#server/utils/db'
-import { sidebar } from '#server/db/schemas'
-import { requireUser } from '#server/utils/session'
-import { compactSidebar } from '#server/utils/sidebar'
 import { and, eq } from 'drizzle-orm'
+import { sidebar } from '#server/db/schemas'
+import { db } from '#server/utils/db'
+import { requireApiKey } from '#server/utils/session'
+import { compactSidebar } from '#server/utils/sidebar'
 
 defineRouteMeta({
 	openAPI: {
+		security: [{ apiKey: [] }],
 		tags: ['Sidebar'],
 		description: 'Removes a sidebar pin and renumbers the remaining entries.',
 		parameters: [
@@ -43,7 +44,7 @@ defineRouteMeta({
 })
 
 export default defineEventHandler(async (event) => {
-	const user = await requireUser(event)
+	const user = await requireApiKey(event, { sidebar: ['delete'] })
 
 	const id = getRouterParam(event, 'id')
 	if (!id) throw createError({ statusCode: 400, statusMessage: 'Validation failed' })

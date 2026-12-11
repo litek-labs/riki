@@ -2,11 +2,12 @@ import { eq, sql } from 'drizzle-orm'
 import { views } from '#server/db/schemas'
 import { db } from '#server/utils/db'
 import { createViewBodySchema } from '#server/utils/request-schemas'
-import { requireUser } from '#server/utils/session'
+import { requireApiKey } from '#server/utils/session'
 import { readBodyZod } from '#server/utils/validation'
 
 defineRouteMeta({
 	openAPI: {
+		security: [{ apiKey: [] }],
 		tags: ['Views'],
 		description: 'Creates a saved view. The new view is appended after your existing views.',
 		requestBody: {
@@ -35,7 +36,7 @@ defineRouteMeta({
 })
 
 export default defineEventHandler(async (event) => {
-	const user = await requireUser(event)
+	const user = await requireApiKey(event, { views: ['write'] })
 	const body = await readBodyZod(event, createViewBodySchema)
 
 	const [max] = await db

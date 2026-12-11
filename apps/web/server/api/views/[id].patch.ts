@@ -2,11 +2,12 @@ import { and, eq } from 'drizzle-orm'
 import { views } from '#server/db/schemas'
 import { db } from '#server/utils/db'
 import { updateViewBodySchema } from '#server/utils/request-schemas'
-import { requireUser } from '#server/utils/session'
+import { requireApiKey } from '#server/utils/session'
 import { readBodyZod } from '#server/utils/validation'
 
 defineRouteMeta({
 	openAPI: {
+		security: [{ apiKey: [] }],
 		tags: ['Views'],
 		description:
 			'Updates a saved view. All fields are optional; the stored filter is returned as-is (not normalized).',
@@ -49,7 +50,7 @@ defineRouteMeta({
 })
 
 export default defineEventHandler(async (event) => {
-	const user = await requireUser(event)
+	const user = await requireApiKey(event, { views: ['write'] })
 
 	const id = getRouterParam(event, 'id')
 	if (!id) throw createError({ statusCode: 400, statusMessage: 'Validation failed' })

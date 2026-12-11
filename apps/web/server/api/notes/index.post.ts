@@ -6,7 +6,7 @@ import { resolveNoteLinkPreviews } from '#server/utils/note-preview'
 import { noteReferenceStatements, resolveNoteReferenceIds } from '#server/utils/note-references'
 import { resolveTagIdsForNames, tagLinkInserts } from '#server/utils/note-tags'
 import { assertOwnedSpace, findOwnedNote, noteWithRelations } from '#server/utils/notes'
-import { requireUser } from '#server/utils/session'
+import { requireApiKey } from '#server/utils/session'
 import { readBodyZod } from '#server/utils/validation'
 import { createNoteBodySchema } from '#shared/types/note'
 import { newId } from '#shared/utils/id'
@@ -14,6 +14,7 @@ import { extractTagNames } from '#shared/utils/tag'
 
 defineRouteMeta({
 	openAPI: {
+		security: [{ apiKey: [] }],
 		tags: ['Notes'],
 		description:
 			'Creates a note and resolves link previews from its content. Pass a client-minted id to make retries safe: re-posting the same id that you own returns 200 with the existing note instead of creating a duplicate.',
@@ -51,7 +52,7 @@ defineRouteMeta({
 })
 
 export default defineEventHandler(async (event) => {
-	const user = await requireUser(event)
+	const user = await requireApiKey(event, { notes: ['create'] })
 	const body = await readBodyZod(event, createNoteBodySchema)
 
 	if (body.spaceId) await assertOwnedSpace(user.id, body.spaceId)

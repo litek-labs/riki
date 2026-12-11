@@ -2,11 +2,12 @@ import { and, eq, getColumns } from 'drizzle-orm'
 import { notes, user } from '#server/db/schemas'
 import { db } from '#server/utils/db'
 import { readableNoteCondition } from '#server/utils/note-access'
-import { getSessionUser } from '#server/utils/session'
+import { apiKeyFromHeaders, getSessionUser, requireApiKey } from '#server/utils/session'
 import { cleanText } from '#shared/utils/link-preview'
 
 defineRouteMeta({
 	openAPI: {
+		security: [{ apiKey: [] }, {}],
 		tags: ['Notes'],
 		description:
 			'Returns a compact preview of one note for an internal reference. Missing and unreadable notes both return 404.',
@@ -55,7 +56,9 @@ defineRouteMeta({
 })
 
 export default defineEventHandler(async (event) => {
-	const viewer = await getSessionUser(event)
+	const viewer = apiKeyFromHeaders(event.headers)
+		? await requireApiKey(event, { notes: ['read'] })
+		: await getSessionUser(event)
 	const id = getRouterParam(event, 'id')
 	if (!id) throw createError({ statusCode: 404, statusMessage: 'Note not found' })
 

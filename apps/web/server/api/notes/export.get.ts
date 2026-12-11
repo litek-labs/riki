@@ -3,10 +3,11 @@ import { and, asc, desc, eq, getColumns } from 'drizzle-orm'
 import { attachments, noteTags, notes, tags } from '#server/db/schemas'
 import { attachmentColumns } from '#server/utils/attachments'
 import { db } from '#server/utils/db'
-import { requireUser } from '#server/utils/session'
+import { requireApiKey } from '#server/utils/session'
 
 defineRouteMeta({
 	openAPI: {
+		security: [{ apiKey: [] }],
 		tags: ['Notes'],
 		description:
 			'Exports every note owned by the caller, including archived notes, as a JSON array. Attachment storage keys are excluded.',
@@ -76,7 +77,7 @@ defineRouteMeta({
 })
 
 export default defineEventHandler(async (event) => {
-	const user = await requireUser(event)
+	const user = await requireApiKey(event, { notes: ['read'] })
 	const [rows, tagRows, attachmentRows] = await Promise.all([
 		db
 			.select({ ...getColumns(notes) })

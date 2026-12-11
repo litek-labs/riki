@@ -1,10 +1,11 @@
-import { db } from '#server/utils/db'
-import { notes, spaces } from '#server/db/schemas'
-import { requireUser } from '#server/utils/session'
 import { and, eq } from 'drizzle-orm'
+import { notes, spaces } from '#server/db/schemas'
+import { db } from '#server/utils/db'
+import { requireApiKey } from '#server/utils/session'
 
 defineRouteMeta({
 	openAPI: {
+		security: [{ apiKey: [] }],
 		tags: ['Spaces'],
 		description: 'Deletes a space. Your notes in the space are kept and become unassigned.',
 		parameters: [
@@ -42,7 +43,7 @@ defineRouteMeta({
 })
 
 export default defineEventHandler(async (event) => {
-	const user = await requireUser(event)
+	const user = await requireApiKey(event, { spaces: ['delete'] })
 	const id = getRouterParam(event, 'id')
 	if (!id) throw createError({ statusCode: 400, statusMessage: 'Validation failed' })
 
