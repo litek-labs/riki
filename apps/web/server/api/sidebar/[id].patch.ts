@@ -1,10 +1,7 @@
-import { and, eq } from 'drizzle-orm'
-import { sidebar } from '#server/db/schemas'
-import { db } from '#server/utils/db'
+import { createError, defineEventHandler, getRouterParam, readValidatedBody } from 'nuxt/server'
+import { reorderSidebar } from '#server/services/sidebar/sidebar-reorder'
 import { reorderSidebarBodySchema } from '#server/utils/request-schemas'
-import { requireApiKey } from '#server/utils/session'
-import { reorderSidebar } from '#server/utils/sidebar'
-import { readBodyZod } from '#server/utils/validation'
+import { requireAuth } from '#server/utils/session'
 
 defineRouteMeta({
 	openAPI: {
@@ -51,21 +48,11 @@ defineRouteMeta({
 })
 
 export default defineEventHandler(async (event) => {
-	const user = await requireApiKey(event, { sidebar: ['write'] })
+	const user = await requireAuth(event, { sidebar: ['write'] })
 
 	const id = getRouterParam(event, 'id')
-	if (!id) throw createError({ statusCode: 400, statusMessage: 'Validation failed' })
+	if (!id) throw createError({ status: 400, statusText: 'Validation failed' })
 
-	const body = await readBodyZod(event, reorderSidebarBodySchema)
-
-	if (!(await reorderSidebar(user.id, id, body.position))) {
-		throw createError({ statusCode: 404, statusMessage: 'Sidebar item not found' })
-	}
-
-	const [moved] = await db
-		.select()
-		.from(sidebar)
-		.where(and(eq(sidebar.id, id), eq(sidebar.userId, user.id)))
-		.limit(1)
-	return moved
+	const body = await readValidatedBody(event, reorderSidebarBodySchema)
+	return reorderSidebar(id, user.id, body.position)
 })

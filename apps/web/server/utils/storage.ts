@@ -1,14 +1,7 @@
+import type { ObjectStorageConfig } from '#server/types/storage'
 import { AwsClient } from 'aws4fetch'
 import { nanoid } from 'nanoid'
-
-export interface ObjectStorageConfig {
-	endpoint: string
-	region: string
-	bucket: string
-	accessKeyId: string
-	secretAccessKey: string
-	publicUrl: string
-}
+import { createError } from 'nuxt/server'
 
 function prefixFor(filename: string | undefined, fallback: string) {
 	const dot = filename?.lastIndexOf('.') ?? -1
@@ -51,16 +44,16 @@ function objectUrl(config: ObjectStorageConfig, key: string) {
 export function isObjectStorageConfigured(config: ObjectStorageConfig) {
 	return Boolean(
 		config.endpoint &&
-			config.bucket &&
-			config.accessKeyId &&
-			config.secretAccessKey &&
-			config.publicUrl,
+		config.bucket &&
+		config.accessKeyId &&
+		config.secretAccessKey &&
+		config.publicUrl,
 	)
 }
 
 export function requireObjectStorageConfig(config: ObjectStorageConfig) {
 	if (!isObjectStorageConfigured(config)) {
-		throw createError({ statusCode: 500, statusMessage: 'Object storage is not configured' })
+		throw createError({ status: 500, statusText: 'Object storage is not configured' })
 	}
 	return config
 }

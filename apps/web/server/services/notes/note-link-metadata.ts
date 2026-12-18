@@ -1,4 +1,6 @@
 import type { LinkPreview } from '#shared/types/link-preview'
+import { parseMarkdown } from '@comark/nuxt/parse'
+import { createError } from 'nuxt/server'
 import {
 	cleanText,
 	hostLabel,
@@ -9,18 +11,70 @@ import {
 	parseHttpUrl,
 	resolveHttpAsset,
 } from '#shared/utils/link-preview'
+import { planNoteContent } from '#shared/utils/note-content'
 
 const maxHtmlBytes = 512 * 1024
 const maxRedirects = 3
 const fetchTimeout = 5000
 const cacheTtl = 6 * 60 * 60 * 1000
 const cacheLimit = 200
+const previewConcurrency = 4
 const htmlContentType = /^(?:application\/xhtml\+xml|text\/html)/i
 
 const cache = new Map<string, { preview: LinkPreview; expiresAt: number }>()
 const pending = new Map<string, Promise<LinkPreview | null>>()
 
-export async function resolveLinkPreview(value: string): Promise<LinkPreview | null> {
+export async function getNoteLinkMetadata(value: string): Promise<LinkPreview> {
+	const preview = await resolveLinkMetadata(value)
+	if (!preview) throw createError({ status: 502, statusText: 'Preview unavailable' })
+	return preview
+}
+
+export async function resolveNoteLinkPreviews(
+	content: string,
+	existing: Record<string, LinkPreview> = {},
+	previousContent?: string,
+): Promise<Record<string, LinkPreview>> {
+	const [document, previousDocument] = await Promise.all([
+		parseMarkdown(content).catch(() => null),
+		previousContent === undefined ? null : parseMarkdown(previousContent).catch(() => null),
+	])
+	if (!document) return {}
+	const previousSources =
+		previousDocument === null
+			? null
+			: new Map(planNoteContent(previousDocument).sources.map((source) => [source.url, source]))
+	const previews: Record<string, LinkPreview> = {}
+	const missing: string[] = []
+	for (const source of planNoteContent(document).sources) {
+		if (isLinkPreviewUrlBlocked(source.url)) continue
+		const previous = previousSources?.get(source.url)
+		const changed = previous !== undefined && previous.label !== source.label
+		const shouldFetch = previousSources === null || !previous || changed
+		const preview = existing[source.url]
+		// Reuse unchanged metadata; only a new URL or changed link label needs a fetch.
+		if (preview && !changed) previews[source.url] = preview
+		else if (shouldFetch) {
+			if (preview) previews[source.url] = preview
+			missing.push(source.url)
+		}
+	}
+	let next = 0
+	async function worker() {
+		while (next < missing.length) {
+			const url = missing[next++]
+			if (!url) continue
+			const preview = await resolveLinkMetadata(url).catch(() => null)
+			if (preview) previews[url] = preview
+		}
+	}
+	await Promise.all(
+		Array.from({ length: Math.min(previewConcurrency, missing.length) }, () => worker()),
+	)
+	return previews
+}
+
+async function resolveLinkMetadata(value: string): Promise<LinkPreview | null> {
 	const url = parseHttpUrl(value)
 	if (!url) return null
 	const key = url.href
@@ -28,7 +82,7 @@ export async function resolveLinkPreview(value: string): Promise<LinkPreview | n
 	if (cached && cached.expiresAt > Date.now()) return cached.preview
 	const existing = pending.get(key)
 	if (existing) return existing
-	const task = buildLinkPreview(url)
+	const task = buildLinkMetadata(url)
 		.then((preview) => {
 			if (preview) {
 				cache.set(key, { preview, expiresAt: Date.now() + cacheTtl })
@@ -41,12 +95,12 @@ export async function resolveLinkPreview(value: string): Promise<LinkPreview | n
 	return task
 }
 
-async function buildLinkPreview(url: URL) {
+async function buildLinkMetadata(url: URL) {
 	try {
 		assertPublicUrl(url)
 		const page = await fetchHtml(url)
 		if (!page) return null
-		return parseLinkPreviewHtml(page.html, page.url, url)
+		return parseLinkMetadataHtml(page.html, page.url, url)
 	} catch {
 		return null
 	}
@@ -102,7 +156,7 @@ async function readBodyLimited(response: Response) {
 	}
 }
 
-export function parseLinkPreviewHtml(html: string, pageUrl: URL, sourceUrl: URL): LinkPreview {
+function parseLinkMetadataHtml(html: string, pageUrl: URL, sourceUrl: URL): LinkPreview {
 	const meta = new Map<string, string>()
 	let titleTag = ''
 	let icon: string | undefined

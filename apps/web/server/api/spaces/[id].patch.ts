@@ -1,9 +1,7 @@
-import { and, eq } from 'drizzle-orm'
-import { spaces } from '#server/db/schemas'
-import { db } from '#server/utils/db'
+import { createError, defineEventHandler, getRouterParam, readValidatedBody } from 'nuxt/server'
+import { updateSpace } from '#server/services/spaces/space-update'
 import { updateSpaceBodySchema } from '#server/utils/request-schemas'
-import { requireApiKey } from '#server/utils/session'
-import { readBodyZod } from '#server/utils/validation'
+import { requireAuth } from '#server/utils/session'
 
 defineRouteMeta({
 	openAPI: {
@@ -49,21 +47,10 @@ defineRouteMeta({
 })
 
 export default defineEventHandler(async (event) => {
-	const user = await requireApiKey(event, { spaces: ['write'] })
+	const user = await requireAuth(event, { spaces: ['write'] })
 	const id = getRouterParam(event, 'id')
-	if (!id) throw createError({ statusCode: 400, statusMessage: 'Validation failed' })
+	if (!id) throw createError({ status: 400, statusText: 'Validation failed' })
 
-	const body = await readBodyZod(event, updateSpaceBodySchema)
-
-	const [updated] = await db
-		.update(spaces)
-		.set({
-			name: body.name,
-			...(body.icon !== undefined && { icon: body.icon }),
-		})
-		.where(and(eq(spaces.id, id), eq(spaces.userId, user.id)))
-		.returning()
-	if (!updated) throw createError({ statusCode: 404, statusMessage: 'Space not found' })
-
-	return updated
+	const body = await readValidatedBody(event, updateSpaceBodySchema)
+	return updateSpace(id, user.id, body)
 })

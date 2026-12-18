@@ -1,9 +1,6 @@
-import type { NoteAttachment } from '#shared/types/attachment'
-import { and, asc, desc, eq, getColumns } from 'drizzle-orm'
-import { attachments, noteTags, notes, tags } from '#server/db/schemas'
-import { attachmentColumns } from '#server/utils/attachments'
-import { db } from '#server/utils/db'
-import { requireApiKey } from '#server/utils/session'
+import { defineEventHandler } from 'nuxt/server'
+import { exportNotes } from '#server/services/notes/note-export'
+import { requireAuth } from '#server/utils/session'
 
 defineRouteMeta({
 	openAPI: {
@@ -77,62 +74,16 @@ defineRouteMeta({
 })
 
 export default defineEventHandler(async (event) => {
-	const user = await requireApiKey(event, { notes: ['read'] })
-	const [rows, tagRows, attachmentRows] = await Promise.all([
-		db
-			.select({ ...getColumns(notes) })
-			.from(notes)
-			.where(eq(notes.userId, user.id))
-			.orderBy(desc(notes.createdAt), desc(notes.id)),
-		db
-			.select({ noteId: noteTags.noteId, name: tags.name })
-			.from(noteTags)
-			.innerJoin(tags, eq(tags.id, noteTags.tagId))
-			.innerJoin(notes, eq(notes.id, noteTags.noteId))
-			.where(and(eq(notes.userId, user.id), eq(tags.userId, user.id)))
-			.orderBy(asc(tags.name)),
-		db
-			.select(attachmentColumns)
-			.from(attachments)
-			.innerJoin(notes, eq(notes.id, attachments.noteId))
-			.where(and(eq(notes.userId, user.id), eq(attachments.userId, user.id)))
-			.orderBy(asc(attachments.createdAt)),
-	])
-
-	const tagsByNote = new Map<string, string[]>()
-	for (const row of tagRows) {
-		const list = tagsByNote.get(row.noteId)
-		if (list) list.push(row.name)
-		else tagsByNote.set(row.noteId, [row.name])
-	}
-
-	const attachmentsByNote = new Map<string, NoteAttachment[]>()
-	for (const row of attachmentRows) {
-		if (!row.noteId) continue
-		const list = attachmentsByNote.get(row.noteId)
-		if (list) list.push(row)
-		else attachmentsByNote.set(row.noteId, [row])
-	}
+	const user = await requireAuth(event, { notes: ['read'] })
+	const exported = await exportNotes(user.id)
 
 	const exportedAt = new Date()
 	const filenameDate = exportedAt.toISOString().slice(0, 10)
-	setResponseHeader(event, 'Content-Type', 'application/json; charset=utf-8')
-	setResponseHeader(
-		event,
+	event.res.headers.set('Content-Type', 'application/json; charset=utf-8')
+	event.res.headers.set(
 		'Content-Disposition',
 		`attachment; filename="riki-notes-${filenameDate}.json"`,
 	)
 
-	return rows.map((row) => ({
-		id: row.id,
-		content: row.content,
-		linkPreviews: row.linkPreviews,
-		tags: tagsByNote.get(row.id) ?? [],
-		attachments: attachmentsByNote.get(row.id) ?? [],
-		spaceId: row.spaceId,
-		visibility: row.visibility,
-		status: row.status,
-		createdAt: row.createdAt,
-		updatedAt: row.updatedAt,
-	}))
+	return exported
 })

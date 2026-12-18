@@ -1,9 +1,7 @@
-import { and, eq } from 'drizzle-orm'
-import { views } from '#server/db/schemas'
-import { db } from '#server/utils/db'
+import { createError, defineEventHandler, getRouterParam, readValidatedBody } from 'nuxt/server'
+import { updateView } from '#server/services/views/view-update'
 import { updateViewBodySchema } from '#server/utils/request-schemas'
-import { requireApiKey } from '#server/utils/session'
-import { readBodyZod } from '#server/utils/validation'
+import { requireAuth } from '#server/utils/session'
 
 defineRouteMeta({
 	openAPI: {
@@ -50,23 +48,11 @@ defineRouteMeta({
 })
 
 export default defineEventHandler(async (event) => {
-	const user = await requireApiKey(event, { views: ['write'] })
+	const user = await requireAuth(event, { views: ['write'] })
 
 	const id = getRouterParam(event, 'id')
-	if (!id) throw createError({ statusCode: 400, statusMessage: 'Validation failed' })
+	if (!id) throw createError({ status: 400, statusText: 'Validation failed' })
 
-	const body = await readBodyZod(event, updateViewBodySchema)
-
-	const [updated] = await db
-		.update(views)
-		.set({
-			...(body.name !== undefined && { name: body.name }),
-			...(body.icon !== undefined && { icon: body.icon }),
-			...(body.filter !== undefined && { filter: body.filter }),
-		})
-		.where(and(eq(views.id, id), eq(views.userId, user.id)))
-		.returning()
-
-	if (!updated) throw createError({ statusCode: 404, statusMessage: 'View not found' })
-	return updated
+	const body = await readValidatedBody(event, updateViewBodySchema)
+	return updateView(id, user.id, body)
 })

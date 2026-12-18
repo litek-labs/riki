@@ -1,10 +1,6 @@
-import { and, eq, getColumns } from 'drizzle-orm'
-import { notes, user } from '#server/db/schemas'
-import { attachmentsForNote } from '#server/utils/attachments'
-import { db } from '#server/utils/db'
-import { readableNoteCondition } from '#server/utils/note-access'
-import { referencesForNotes } from '#server/utils/note-references'
-import { requireApiKey } from '#server/utils/session'
+import { createError, defineEventHandler, getRouterParam } from 'nuxt/server'
+import { getNote } from '#server/services/notes/note-read'
+import { requireAuth } from '#server/utils/session'
 
 defineRouteMeta({
 	openAPI: {
@@ -39,34 +35,9 @@ defineRouteMeta({
 })
 
 export default defineEventHandler(async (event) => {
-	const viewer = await requireApiKey(event, { notes: ['read'] })
+	const user = await requireAuth(event, { notes: ['read'] })
 	const id = getRouterParam(event, 'id')
-	if (!id) throw createError({ statusCode: 404, statusMessage: 'Note not found' })
+	if (!id) throw createError({ status: 404, statusText: 'Note not found' })
 
-	const [note] = await db
-		.select(getColumns(notes))
-		.from(notes)
-		.innerJoin(user, eq(user.id, notes.userId))
-		.where(
-			and(
-				eq(notes.id, id),
-				readableNoteCondition(viewer.id, {
-					includeOthers: true,
-					excludeArchivedOthers: true,
-				}),
-				eq(user.banned, false),
-			),
-		)
-		.limit(1)
-
-	if (!note) throw createError({ statusCode: 404, statusMessage: 'Note not found' })
-	const [attachments, referencesByNote] = await Promise.all([
-		attachmentsForNote(note.id),
-		referencesForNotes([note.id], viewer.id),
-	])
-	return {
-		...note,
-		attachments,
-		references: referencesByNote.get(note.id) ?? { outgoing: [], incoming: [] },
-	}
+	return getNote(id, user.id)
 })

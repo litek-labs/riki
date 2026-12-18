@@ -2,9 +2,9 @@ import type { NoteReferencePreview, NoteReferences } from '#shared/types/note'
 import type { BatchItem } from 'drizzle-orm/batch'
 import { parseMarkdown } from '@comark/nuxt/parse'
 import { and, eq, inArray, lte, sql } from 'drizzle-orm'
+import { readableNoteCondition } from './note-access'
 import { noteReferences, notes, user } from '#server/db/schemas'
 import { db } from '#server/utils/db'
-import { readableNoteCondition } from '#server/utils/note-access'
 import { cleanText } from '#shared/utils/link-preview'
 import { planNoteContent } from '#shared/utils/note-content'
 
@@ -112,7 +112,7 @@ export function noteReferenceInsertStatements(
 
 export async function referencesForNotes(
 	noteIds: string[],
-	viewerId: string | null,
+	userId: string | null,
 ): Promise<Map<string, NoteReferences>> {
 	const ids = [...new Set(noteIds)]
 	const byNote = new Map(ids.map((id) => [id, emptyReferences()]))
@@ -139,7 +139,7 @@ export async function referencesForNotes(
 			.where(
 				and(
 					inArray(noteReferences.sourceNoteId, part),
-					readableNoteCondition(viewerId, {
+					readableNoteCondition(userId, {
 						includeOthers: true,
 						excludeArchivedOthers: true,
 					}),
@@ -168,7 +168,7 @@ export async function referencesForNotes(
 			.where(
 				and(
 					inArray(noteReferences.targetNoteId, part),
-					readableNoteCondition(viewerId, {
+					readableNoteCondition(userId, {
 						includeOthers: true,
 						excludeArchivedOthers: true,
 					}),

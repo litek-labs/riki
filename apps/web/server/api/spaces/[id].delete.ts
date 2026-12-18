@@ -1,7 +1,6 @@
-import { and, eq } from 'drizzle-orm'
-import { notes, spaces } from '#server/db/schemas'
-import { db } from '#server/utils/db'
-import { requireApiKey } from '#server/utils/session'
+import { createError, defineEventHandler, getRouterParam } from 'nuxt/server'
+import { deleteSpace } from '#server/services/spaces/space-delete'
+import { requireAuth } from '#server/utils/session'
 
 defineRouteMeta({
 	openAPI: {
@@ -43,22 +42,8 @@ defineRouteMeta({
 })
 
 export default defineEventHandler(async (event) => {
-	const user = await requireApiKey(event, { spaces: ['delete'] })
+	const user = await requireAuth(event, { spaces: ['delete'] })
 	const id = getRouterParam(event, 'id')
-	if (!id) throw createError({ statusCode: 400, statusMessage: 'Validation failed' })
-
-	const scope = and(eq(spaces.id, id), eq(spaces.userId, user.id))
-
-	const [existing] = await db.select({ id: spaces.id }).from(spaces).where(scope).limit(1)
-	if (!existing) throw createError({ statusCode: 404, statusMessage: 'Space not found' })
-
-	await db.batch([
-		db
-			.update(notes)
-			.set({ spaceId: null })
-			.where(and(eq(notes.spaceId, id), eq(notes.userId, user.id))),
-		db.delete(spaces).where(scope),
-	])
-
-	return { id }
+	if (!id) throw createError({ status: 400, statusText: 'Validation failed' })
+	return deleteSpace(id, user.id)
 })

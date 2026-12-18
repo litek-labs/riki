@@ -1,10 +1,12 @@
-import { attachments } from '#server/db/schemas'
-import { attachmentColumns } from '#server/utils/attachments'
-import { db } from '#server/utils/db'
+import {
+	defineEventHandler,
+	readValidatedBody,
+	setResponseStatus,
+	useRuntimeConfig,
+} from 'nuxt/server'
+import { createAttachment } from '#server/services/attachments/attachment-create'
 import { createAttachmentBodySchema } from '#server/utils/request-schemas'
-import { requireApiKey } from '#server/utils/session'
-import { createObjectUpload, isObjectStorageConfigured } from '#server/utils/storage'
-import { readBodyZod } from '#server/utils/validation'
+import { requireAuth } from '#server/utils/session'
 
 defineRouteMeta({
 	openAPI: {
@@ -46,26 +48,10 @@ defineRouteMeta({
 })
 
 export default defineEventHandler(async (event) => {
-	const user = await requireApiKey(event, { attachments: ['write'] })
-	const body = await readBodyZod(event, createAttachmentBodySchema)
-	const config = useRuntimeConfig(event).s3
-	if (!isObjectStorageConfigured(config)) {
-		throw createError({ statusCode: 500, statusMessage: 'Object storage is not configured' })
-	}
-
-	const upload = await createObjectUpload(config, user.id, body.contentType, body.filename, 'file')
-	const [attachment] = await db
-		.insert(attachments)
-		.values({
-			userId: user.id,
-			filename: body.filename,
-			contentType: body.contentType,
-			size: body.size,
-			storageKey: upload.key,
-			url: upload.url,
-		})
-		.returning(attachmentColumns)
+	const user = await requireAuth(event, { attachments: ['write'] })
+	const body = await readValidatedBody(event, createAttachmentBodySchema)
+	const result = await createAttachment(user.id, body, useRuntimeConfig().s3)
 
 	setResponseStatus(event, 201)
-	return { uploadUrl: upload.uploadUrl, attachment }
+	return result
 })

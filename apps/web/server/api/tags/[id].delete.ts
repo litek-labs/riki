@@ -1,7 +1,6 @@
-import { and, eq } from 'drizzle-orm'
-import { noteTags, tags } from '#server/db/schemas'
-import { db } from '#server/utils/db'
-import { requireApiKey } from '#server/utils/session'
+import { createError, defineEventHandler, getRouterParam } from 'nuxt/server'
+import { deleteTag } from '#server/services/tags/tag-delete'
+import { requireAuth } from '#server/utils/session'
 
 defineRouteMeta({
 	openAPI: {
@@ -43,16 +42,8 @@ defineRouteMeta({
 })
 
 export default defineEventHandler(async (event) => {
-	const user = await requireApiKey(event, { tags: ['delete'] })
+	const user = await requireAuth(event, { tags: ['delete'] })
 	const id = getRouterParam(event, 'id')
-	if (!id) throw createError({ statusCode: 400, statusMessage: 'Validation failed' })
-
-	const scope = and(eq(tags.id, id), eq(tags.userId, user.id))
-
-	const [existing] = await db.select({ id: tags.id }).from(tags).where(scope).limit(1)
-	if (!existing) throw createError({ statusCode: 404, statusMessage: 'Tag not found' })
-
-	await db.batch([db.delete(noteTags).where(eq(noteTags.tagId, id)), db.delete(tags).where(scope)])
-
-	return { id }
+	if (!id) throw createError({ status: 400, statusText: 'Validation failed' })
+	return deleteTag(id, user.id)
 })

@@ -1,9 +1,7 @@
-import { spaces } from '#server/db/schemas'
-import { db } from '#server/utils/db'
+import { defineEventHandler, readValidatedBody, setResponseStatus } from 'nuxt/server'
+import { createSpace } from '#server/services/spaces/space-create'
 import { createSpaceBodySchema } from '#server/utils/request-schemas'
-import { requireApiKey } from '#server/utils/session'
-import { readBodyZod } from '#server/utils/validation'
-import { newId } from '#shared/utils/id'
+import { requireAuth } from '#server/utils/session'
 
 defineRouteMeta({
 	openAPI: {
@@ -36,20 +34,11 @@ defineRouteMeta({
 })
 
 export default defineEventHandler(async (event) => {
-	const user = await requireApiKey(event, { spaces: ['write'] })
-	const body = await readBodyZod(event, createSpaceBodySchema)
-
-	const spaceId = newId()
-	const [spaceRows] = await db.batch([
-		db
-			.insert(spaces)
-			.values({ id: spaceId, name: body.name, icon: body.icon, userId: user.id })
-			.returning(),
-	])
-	const space = spaceRows[0]
-	if (!space) throw createError({ statusCode: 500, statusMessage: 'Space not created' })
+	const user = await requireAuth(event, { spaces: ['write'] })
+	const body = await readValidatedBody(event, createSpaceBodySchema)
+	const space = await createSpace(user.id, body)
 
 	setResponseStatus(event, 201)
-	setResponseHeader(event, 'Location', `/api/spaces/${spaceId}`)
+	event.res.headers.set('Location', `/api/spaces/${space.id}`)
 	return space
 })

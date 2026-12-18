@@ -1,8 +1,6 @@
-import { asc, eq } from 'drizzle-orm'
-import { views } from '#server/db/schemas'
-import { db } from '#server/utils/db'
-import { requireApiKey } from '#server/utils/session'
-import { normalizeViewFilter } from '#server/utils/view-filter'
+import { defineEventHandler } from 'nuxt/server'
+import { listViews } from '#server/services/views/view-list'
+import { requireAuth } from '#server/utils/session'
 
 defineRouteMeta({
 	openAPI: {
@@ -28,14 +26,6 @@ defineRouteMeta({
 })
 
 export default defineEventHandler(async (event) => {
-	const user = await requireApiKey(event, { views: ['read'] })
-	const rows = await db
-		.select()
-		.from(views)
-		.where(eq(views.userId, user.id))
-		.orderBy(asc(views.position), asc(views.createdAt))
-	return rows.map((view) => ({
-		...view,
-		filter: normalizeViewFilter(view.filter),
-	}))
+	const user = await requireAuth(event, { views: ['read'] })
+	return listViews(user.id)
 })

@@ -1,8 +1,6 @@
-import { and, eq } from 'drizzle-orm'
-import { sidebar } from '#server/db/schemas'
-import { db } from '#server/utils/db'
-import { requireApiKey } from '#server/utils/session'
-import { compactSidebar } from '#server/utils/sidebar'
+import { createError, defineEventHandler, getRouterParam } from 'nuxt/server'
+import { deleteSidebar } from '#server/services/sidebar/sidebar-delete'
+import { requireAuth } from '#server/utils/session'
 
 defineRouteMeta({
 	openAPI: {
@@ -44,17 +42,9 @@ defineRouteMeta({
 })
 
 export default defineEventHandler(async (event) => {
-	const user = await requireApiKey(event, { sidebar: ['delete'] })
+	const user = await requireAuth(event, { sidebar: ['delete'] })
 
 	const id = getRouterParam(event, 'id')
-	if (!id) throw createError({ statusCode: 400, statusMessage: 'Validation failed' })
-
-	const [removed] = await db
-		.delete(sidebar)
-		.where(and(eq(sidebar.id, id), eq(sidebar.userId, user.id)))
-		.returning()
-
-	if (!removed) throw createError({ statusCode: 404, statusMessage: 'Sidebar item not found' })
-	await compactSidebar(user.id)
-	return { id }
+	if (!id) throw createError({ status: 400, statusText: 'Validation failed' })
+	return deleteSidebar(id, user.id)
 })

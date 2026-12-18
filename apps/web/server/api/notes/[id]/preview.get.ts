@@ -1,9 +1,6 @@
-import { and, eq, getColumns } from 'drizzle-orm'
-import { notes, user } from '#server/db/schemas'
-import { db } from '#server/utils/db'
-import { readableNoteCondition } from '#server/utils/note-access'
-import { apiKeyFromHeaders, getSessionUser, requireApiKey } from '#server/utils/session'
-import { cleanText } from '#shared/utils/link-preview'
+import { createError, defineEventHandler, getRouterParam } from 'nuxt/server'
+import { getNotePreview } from '#server/services/notes/note-read'
+import { getOptionalUser } from '#server/utils/session'
 
 defineRouteMeta({
 	openAPI: {
@@ -56,36 +53,9 @@ defineRouteMeta({
 })
 
 export default defineEventHandler(async (event) => {
-	const viewer = apiKeyFromHeaders(event.headers)
-		? await requireApiKey(event, { notes: ['read'] })
-		: await getSessionUser(event)
+	const user = await getOptionalUser(event, { notes: ['read'] })
 	const id = getRouterParam(event, 'id')
-	if (!id) throw createError({ statusCode: 404, statusMessage: 'Note not found' })
+	if (!id) throw createError({ status: 404, statusText: 'Note not found' })
 
-	const [note] = await db
-		.select(getColumns(notes))
-		.from(notes)
-		.innerJoin(user, eq(user.id, notes.userId))
-		.where(
-			and(
-				eq(notes.id, id),
-				readableNoteCondition(viewer?.id ?? null, {
-					includeOthers: true,
-					excludeArchivedOthers: true,
-				}),
-				eq(user.banned, false),
-			),
-		)
-		.limit(1)
-
-	if (!note) throw createError({ statusCode: 404, statusMessage: 'Note not found' })
-	return {
-		id: note.id,
-		excerpt: cleanText(note.content, 200) ?? '',
-		userId: note.userId,
-		spaceId: note.spaceId,
-		visibility: note.visibility,
-		status: note.status,
-		updatedAt: note.updatedAt,
-	}
+	return getNotePreview(id, user?.id ?? null)
 })

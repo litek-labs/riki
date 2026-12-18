@@ -1,3 +1,4 @@
+import { defineEventHandler } from 'nuxt/server'
 import { auth } from '#server/utils/auth'
 
 defineRouteMeta({
@@ -32,5 +33,5 @@ defineRouteMeta({
 })
 
 export default defineEventHandler((event) => {
-	return auth.handler(toWebRequest(event))
+	return auth.handler(event.req)
 })

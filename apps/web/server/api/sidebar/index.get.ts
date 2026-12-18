@@ -1,7 +1,6 @@
-import { asc, eq } from 'drizzle-orm'
-import { sidebar } from '#server/db/schemas'
-import { db } from '#server/utils/db'
-import { requireApiKey } from '#server/utils/session'
+import { defineEventHandler } from 'nuxt/server'
+import { listSidebar } from '#server/services/sidebar/sidebar-list'
+import { requireAuth } from '#server/utils/session'
 
 defineRouteMeta({
 	openAPI: {
@@ -26,6 +25,6 @@ defineRouteMeta({
 })
 
 export default defineEventHandler(async (event) => {
-	const user = await requireApiKey(event, { sidebar: ['read'] })
-	return db.select().from(sidebar).where(eq(sidebar.userId, user.id)).orderBy(asc(sidebar.position))
+	const user = await requireAuth(event, { sidebar: ['read'] })
+	return listSidebar(user.id)
 })

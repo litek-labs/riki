@@ -1,8 +1,6 @@
-import { and, eq } from 'drizzle-orm'
-import { attachments } from '#server/db/schemas'
-import { db } from '#server/utils/db'
-import { requireApiKey } from '#server/utils/session'
-import { deleteObject, isObjectStorageConfigured } from '#server/utils/storage'
+import { createError, defineEventHandler, getRouterParam, useRuntimeConfig } from 'nuxt/server'
+import { deleteAttachment } from '#server/services/attachments/attachment-delete'
+import { requireAuth } from '#server/utils/session'
 
 defineRouteMeta({
 	openAPI: {
@@ -44,21 +42,8 @@ defineRouteMeta({
 })
 
 export default defineEventHandler(async (event) => {
-	const user = await requireApiKey(event, { attachments: ['delete'] })
+	const user = await requireAuth(event, { attachments: ['delete'] })
 	const id = getRouterParam(event, 'id')
-	if (!id) throw createError({ statusCode: 400, statusMessage: 'Validation failed' })
-
-	const [attachment] = await db
-		.select({ id: attachments.id, storageKey: attachments.storageKey })
-		.from(attachments)
-		.where(and(eq(attachments.id, id), eq(attachments.userId, user.id)))
-		.limit(1)
-	if (!attachment) throw createError({ statusCode: 404, statusMessage: 'Attachment not found' })
-
-	const config = useRuntimeConfig(event).s3
-	if (isObjectStorageConfigured(config)) await deleteObject(config, attachment.storageKey)
-
-	await db.delete(attachments).where(and(eq(attachments.id, id), eq(attachments.userId, user.id)))
-
-	return { id }
+	if (!id) throw createError({ status: 400, statusText: 'Validation failed' })
+	return deleteAttachment(id, user.id, useRuntimeConfig().s3)
 })

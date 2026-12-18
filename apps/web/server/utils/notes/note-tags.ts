@@ -1,4 +1,5 @@
 import { and, eq, inArray, sql } from 'drizzle-orm'
+import { createError } from 'nuxt/server'
 import { noteTags, tags } from '#server/db/schemas'
 import { db } from '#server/utils/db'
 import { normalizeTagName } from '#shared/utils/tag'
@@ -40,7 +41,7 @@ async function resolveTagIds(userId: string, tagNames: string[]): Promise<string
 	const byKey = new Map(rows.map((tag) => [tag.name.toLowerCase(), tag.id]))
 	return tagNames.map((name) => {
 		const id = byKey.get(name.toLowerCase())
-		if (!id) throw createError({ statusCode: 500, statusMessage: 'Failed to resolve tag' })
+		if (!id) throw createError({ status: 500, statusText: 'Failed to resolve tag' })
 		return id
 	})
 }

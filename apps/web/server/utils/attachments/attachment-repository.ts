@@ -1,7 +1,8 @@
-import type { ObjectStorageConfig } from '#server/utils/storage'
+import type { ObjectStorageConfig } from '#server/types/storage'
 import type { NoteAttachment } from '#shared/types/attachment'
 import type { BatchItem } from 'drizzle-orm/batch'
 import { and, asc, eq, getColumns, inArray, isNull } from 'drizzle-orm'
+import { createError } from 'nuxt/server'
 import { attachments } from '#server/db/schemas'
 import { db } from '#server/utils/db'
 import { deleteObject, requireObjectStorageConfig } from '#server/utils/storage'
@@ -52,7 +53,7 @@ async function assertOwnedAttachable(userId: string, attachmentIds: string[], no
 		rows.length !== attachmentIds.length ||
 		rows.some((row) => row.noteId !== null && row.noteId !== noteId)
 	) {
-		throw createError({ statusCode: 404, statusMessage: 'Attachment not found' })
+		throw createError({ status: 404, statusText: 'Attachment not found' })
 	}
 }
 
@@ -86,17 +87,12 @@ export function attachAttachments(noteId: string, userId: string, attachmentIds:
 		)
 }
 
-export interface NoteAttachmentSyncPlan {
-	statements: BatchItem<'sqlite'>[]
-	removed: { id: string; storageKey: string }[]
-}
-
 export async function planNoteAttachmentSync(
 	noteId: string,
 	userId: string,
 	attachmentIds: string[],
 	storage: ObjectStorageConfig,
-): Promise<NoteAttachmentSyncPlan> {
+) {
 	requireObjectStorageConfig(storage)
 	const ids = [...new Set(attachmentIds)]
 	const existing = await db

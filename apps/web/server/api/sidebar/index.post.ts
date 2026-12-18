@@ -1,9 +1,7 @@
-import { asc, eq, sql } from 'drizzle-orm'
-import { sidebar } from '#server/db/schemas'
-import { db } from '#server/utils/db'
+import { defineEventHandler, readValidatedBody } from 'nuxt/server'
+import { pinSidebar } from '#server/services/sidebar/sidebar-pin'
 import { pinSidebarBodySchema } from '#server/utils/request-schemas'
-import { requireApiKey } from '#server/utils/session'
-import { readBodyZod } from '#server/utils/validation'
+import { requireAuth } from '#server/utils/session'
 
 defineRouteMeta({
 	openAPI: {
@@ -41,23 +39,7 @@ defineRouteMeta({
 })
 
 export default defineEventHandler(async (event) => {
-	const user = await requireApiKey(event, { sidebar: ['write'] })
-	const body = await readBodyZod(event, pinSidebarBodySchema)
-
-	const [max] = await db
-		.select({ position: sql<number | null>`max(${sidebar.position})` })
-		.from(sidebar)
-		.where(eq(sidebar.userId, user.id))
-
-	await db
-		.insert(sidebar)
-		.values({
-			userId: user.id,
-			kind: body.kind,
-			targetId: body.targetId,
-			position: (max?.position ?? -1) + 1,
-		})
-		.onConflictDoNothing()
-
-	return db.select().from(sidebar).where(eq(sidebar.userId, user.id)).orderBy(asc(sidebar.position))
+	const user = await requireAuth(event, { sidebar: ['write'] })
+	const body = await readValidatedBody(event, pinSidebarBodySchema)
+	return pinSidebar(user.id, body)
 })

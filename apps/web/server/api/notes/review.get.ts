@@ -1,11 +1,7 @@
-import { and, eq, getColumns, inArray, sql } from 'drizzle-orm'
+import { defineEventHandler, getValidatedQuery } from 'nuxt/server'
 import { z } from 'zod'
-import { notes, user } from '#server/db/schemas'
-import { db } from '#server/utils/db'
-import { notesWithRelations } from '#server/utils/notes'
-import { requireApiKey } from '#server/utils/session'
-import { readQueryZod } from '#server/utils/validation'
-import { noteStatus } from '#shared/types/note'
+import { reviewNotes } from '#server/services/notes/note-review'
+import { requireAuth } from '#server/utils/session'
 
 defineRouteMeta({
 	openAPI: {
@@ -41,35 +37,13 @@ defineRouteMeta({
 })
 
 export default defineEventHandler(async (event) => {
-	const currentUser = await requireApiKey(event, { notes: ['read'] })
-	const query = await readQueryZod(
+	const user = await requireAuth(event, { notes: ['read'] })
+	const query = await getValidatedQuery(
 		event,
 		z.object({
 			limit: z.coerce.number().int().min(1).max(24).default(12),
 		}),
 	)
 
-	const where = and(
-		eq(notes.userId, currentUser.id),
-		inArray(notes.status, [noteStatus.normal, noteStatus.later, noteStatus.pinned]),
-		eq(user.banned, false),
-	)
-
-	const rows = await db
-		.select({
-			...getColumns(notes),
-		})
-		.from(notes)
-		.innerJoin(user, eq(user.id, notes.userId))
-		.where(where)
-		.orderBy(sql`random()`)
-		.limit(query.limit)
-
-	const items = await notesWithRelations(rows, currentUser.id)
-
-	return {
-		items,
-		nextCursor: null,
-		total: items.length,
-	}
+	return reviewNotes(user.id, query.limit)
 })
