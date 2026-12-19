@@ -1,9 +1,9 @@
 <script setup lang="ts">
+import type { ListNotesResponse, NoteListItem } from '#shared/types/note'
 import type { CommandPaletteGroup, CommandPaletteItem } from '@nuxt/ui'
+import type { CommandPaletteScope } from '~/utils/command-palette'
 import { LazyNoteSpaceFormModal, LazyNoteViewFormModal } from '#components'
 import { noteStatus } from '#shared/types/note'
-import type { ListNotesResponse, NoteListItem } from '#shared/types/note'
-import type { CommandPaletteScope } from '~/utils/command-palette'
 import { noteQueryFromFilter } from '~/utils/note-query'
 
 // Keep this modal mounted after close so its child form overlays are created once.
@@ -28,8 +28,8 @@ const noteStore = useNoteStore()
 const spaceStore = useSpaceStore()
 const { notes, explicitFilter } = storeToRefs(noteStore)
 
-const viewerId = computed(() => session.value.data?.user?.id)
-const signedIn = computed(() => Boolean(viewerId.value))
+const userId = computed(() => session.value.data?.user?.id)
+const signedIn = computed(() => Boolean(userId.value))
 
 const searchTerm = ref('')
 const debouncedSearchTerm = refDebounced(searchTerm, 250)
@@ -40,7 +40,7 @@ let searchId = 0
 const spaceFormModal = overlay.create(LazyNoteSpaceFormModal)
 const viewFormModal = overlay.create(LazyNoteViewFormModal)
 
-watch(viewerId, () => {
+watch(userId, () => {
 	searchId++
 	searching.value = false
 	noteResults.value = []
@@ -207,7 +207,7 @@ watch(searchTerm, (value) => {
 	searching.value = Boolean(term && signedIn.value)
 })
 
-watch([debouncedSearchTerm, viewerId, explicitFilter], async ([value]) => {
+watch([debouncedSearchTerm, userId, explicitFilter], async ([value]) => {
 	const term = value.trim()
 	const id = ++searchId
 	if (!term || !signedIn.value) {
@@ -220,7 +220,7 @@ watch([debouncedSearchTerm, viewerId, explicitFilter], async ([value]) => {
 			query: { limit: 8, ...noteQueryFromFilter({ ...explicitFilter.value, q: term }) },
 		})
 		if (id !== searchId) return
-		noteResults.value = data.items.filter((note) => note.userId === viewerId.value)
+		noteResults.value = data.items.filter((note) => note.userId === userId.value)
 	} catch {
 		if (id === searchId) noteResults.value = []
 	} finally {

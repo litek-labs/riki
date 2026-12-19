@@ -1,5 +1,5 @@
-import type { Ref } from 'vue'
 import type { NoteListItem } from '#shared/types/note'
+import type { Ref } from 'vue'
 import { eventToShortcut } from '~/utils/shortcuts'
 
 export function useNoteListShortcuts(
@@ -11,7 +11,7 @@ export function useNoteListShortcuts(
 	const session = useAuthSession()
 	const selectedId = ref<string | null>(null)
 
-	const viewerId = computed(() => session.value.data?.user?.id ?? null)
+	const userId = computed(() => session.value.data?.user?.id ?? null)
 
 	function currentIndex() {
 		return selectedId.value ? notes.value.findIndex((note) => note.id === selectedId.value) : -1
@@ -78,7 +78,7 @@ export function useNoteListShortcuts(
 		if (shortcut === shortcutStore.bindings.openNote) {
 			if (event.repeat) return
 			const note = notes.value[currentIndex()]
-			if (!note || note.userId !== viewerId.value) return
+			if (!note || note.userId !== userId.value) return
 			event.preventDefault()
 			open(note)
 		}

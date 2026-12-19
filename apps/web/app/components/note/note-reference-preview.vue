@@ -8,13 +8,13 @@ const props = defineProps<{
 
 const appConfig = useAppConfig()
 const session = useAuthSession()
-const viewerId = computed(() => session.value.data?.user?.id ?? 'anonymous')
+const userId = computed(() => session.value.data?.user?.id ?? 'anonymous')
 const { data, status } = useFetch<NoteReferencePreview>(
 	() => `/api/notes/${encodeURIComponent(props.noteId)}/preview`,
 	{
 		server: false,
 		lazy: true,
-		key: () => `note-reference-preview:${viewerId.value}:${props.noteId}`,
+		key: () => `note-reference-preview:${userId.value}:${props.noteId}`,
 	},
 )
 

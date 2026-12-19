@@ -115,7 +115,7 @@ async function fetchTitle() {
 	}
 	fetching.value = true
 	try {
-		const preview = await $fetch<LinkPreview>('/api/link-preview', {
+		const preview = await $fetch<LinkPreview>('/api/notes/link-metadata', {
 			query: { url: target.href },
 		}).catch(() => null)
 		const next = cleanText(preview?.title, 300)

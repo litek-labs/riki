@@ -150,7 +150,7 @@ export const useNoteStore = defineStore('note', () => {
 	const visibleNotes = computed(() => {
 		const scope = inboxScope.value
 		const q = scope.q?.toLowerCase()
-		const viewerId = session.value.data?.user?.id ?? null
+		const userId = session.value.data?.user?.id ?? null
 		const statuses: NoteStatus[] | null = scope.status?.length ? scope.status : null
 		const excludeArchived = !scope.viewIds?.length || Boolean(scope.noTags)
 		const viewFilters = scope.viewIds
@@ -169,7 +169,7 @@ export const useNoteStore = defineStore('note', () => {
 				if (scope.noTags && ((note.tagIds?.length ?? 0) > 0 || note.status === noteStatus.later)) {
 					return false
 				}
-				if (viewerId && note.userId && note.userId !== viewerId) {
+				if (userId && note.userId && note.userId !== userId) {
 					if (!scope.visibility?.length) return false
 					if (note.visibility === noteVisibility.private) return false
 				}
@@ -317,11 +317,11 @@ export const useNoteStore = defineStore('note', () => {
 
 	function mergeIncoming(incoming: NoteListItem[]) {
 		if (!incoming.length) return
-		const viewerId = session.value.data?.user?.id ?? null
+		const userId = session.value.data?.user?.id ?? null
 		const mine: NoteListItem[] = []
 		const foreign: NoteListItem[] = []
 		for (const note of incoming) {
-			if (!viewerId || (note.userId && note.userId !== viewerId)) foreign.push(note)
+			if (!userId || (note.userId && note.userId !== userId)) foreign.push(note)
 			else mine.push(note)
 		}
 		if (mine.length) notes.value = mergeRows(notes.value, mine)
@@ -575,10 +575,10 @@ export const useNoteStore = defineStore('note', () => {
 	async function create(input: CreateNoteInput, attachments: NoteAttachment[] = []) {
 		const now = new Date()
 		const spaceId = input.spaceId ?? null
-		const author = session.value.data?.user
+		const user = session.value.data?.user
 		const note: NoteListItem = {
 			id: newId(),
-			userId: author?.id ?? '',
+			userId: user?.id ?? '',
 			content: input.content,
 			linkPreviews: {},
 			attachments,
