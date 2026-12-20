@@ -1,7 +1,14 @@
 import { defaultLocale, locales } from './i18n/locales'
 
 export default defineNuxtConfig({
-	modules: ['@nuxt/ui', '@nuxtjs/i18n', '@vueuse/nuxt', '@pinia/nuxt', '@comark/nuxt'],
+	modules: [
+		'@nuxt/ui',
+		// '@riki/ui/nuxt',
+		'@nuxtjs/i18n',
+		'@vueuse/nuxt',
+		'@pinia/nuxt',
+		'@comark/nuxt',
+	],
 	css: ['~/assets/css/main.css'],
 	i18n: {
 		strategy: 'no_prefix',
@@ -19,6 +26,9 @@ export default defineNuxtConfig({
 	},
 	ssr: true,
 	runtimeConfig: {
+		public: {
+			siteUrl: '',
+		},
 		s3: {
 			endpoint: '',
 			region: 'auto',
@@ -26,6 +36,20 @@ export default defineNuxtConfig({
 			accessKeyId: '',
 			secretAccessKey: '',
 			publicUrl: '',
+		},
+		embedding: {
+			enabled: false,
+			provider: '',
+			model: '',
+			dimensions: 0,
+			apiKey: '',
+			baseUrl: '',
+			accountId: '',
+			documentPrefix: '',
+			queryPrefix: '',
+			timeoutMs: 30000,
+			maxBatchSize: 16,
+			maxInputTokens: 8192,
 		},
 	},
 	nitro: {
@@ -66,6 +90,9 @@ export default defineNuxtConfig({
 	},
 	devtools: {
 		enabled: true,
+	},
+	devServer: {
+		port: 1420,
 	},
 	compatibilityDate: '2026-07-30',
 	// future: {

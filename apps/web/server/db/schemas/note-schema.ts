@@ -1,7 +1,15 @@
 import type { LinkPreview } from '#shared/types/link-preview'
 import type { ViewFilter } from '#shared/types/view'
-import { defineRelationsPart, sql } from 'drizzle-orm'
-import { sqliteTable, text, integer, index, primaryKey, uniqueIndex } from 'drizzle-orm/sqlite-core'
+import { sql } from 'drizzle-orm'
+import {
+	blob,
+	index,
+	integer,
+	primaryKey,
+	sqliteTable,
+	text,
+	uniqueIndex,
+} from 'drizzle-orm/sqlite-core'
 import { user } from './auth-schema'
 import { defaultSpaceIcon, defaultViewIcon, entityIconValues } from '#shared/types/icon'
 import {
@@ -154,16 +162,6 @@ export const noteReferences = sqliteTable(
 	],
 )
 
-const timestamps = {
-	createdAt: integer('created_at', { mode: 'timestamp_ms' })
-		.default(sql`(cast(unixepoch('subsecond') * 1000 as integer))`)
-		.notNull(),
-	updatedAt: integer('updated_at', { mode: 'timestamp_ms' })
-		.default(sql`(cast(unixepoch('subsecond') * 1000 as integer))`)
-		.$onUpdate(() => new Date())
-		.notNull(),
-}
-
 export const views = sqliteTable(
 	'views',
 	{
@@ -177,7 +175,13 @@ export const views = sqliteTable(
 		userId: text('user_id')
 			.notNull()
 			.references(() => user.id, { onDelete: 'cascade' }),
-		...timestamps,
+		createdAt: integer('created_at', { mode: 'timestamp_ms' })
+			.default(sql`(cast(unixepoch('subsecond') * 1000 as integer))`)
+			.notNull(),
+		updatedAt: integer('updated_at', { mode: 'timestamp_ms' })
+			.default(sql`(cast(unixepoch('subsecond') * 1000 as integer))`)
+			.$onUpdate(() => new Date())
+			.notNull(),
 	},
 	(table) => [
 		uniqueIndex('views_user_name_unique').on(table.userId, table.name),
@@ -197,7 +201,13 @@ export const sidebar = sqliteTable(
 		userId: text('user_id')
 			.notNull()
 			.references(() => user.id, { onDelete: 'cascade' }),
-		...timestamps,
+		createdAt: integer('created_at', { mode: 'timestamp_ms' })
+			.default(sql`(cast(unixepoch('subsecond') * 1000 as integer))`)
+			.notNull(),
+		updatedAt: integer('updated_at', { mode: 'timestamp_ms' })
+			.default(sql`(cast(unixepoch('subsecond') * 1000 as integer))`)
+			.$onUpdate(() => new Date())
+			.notNull(),
 	},
 	(table) => [
 		uniqueIndex('sidebar_user_kind_target_unique').on(table.userId, table.kind, table.targetId),
@@ -205,94 +215,54 @@ export const sidebar = sqliteTable(
 	],
 )
 
-export const appRelations = defineRelationsPart(
-	{ user, spaces, tags, noteTags, notes, views, sidebar, attachments },
-	(r) => ({
-		user: {
-			spaces: r.many.spaces({
-				from: r.user.id,
-				to: r.spaces.userId,
-			}),
-			notes: r.many.notes({
-				from: r.user.id,
-				to: r.notes.userId,
-			}),
-			attachments: r.many.attachments({
-				from: r.user.id,
-				to: r.attachments.userId,
-			}),
-			tags: r.many.tags({
-				from: r.user.id,
-				to: r.tags.userId,
-			}),
-			views: r.many.views({
-				from: r.user.id,
-				to: r.views.userId,
-			}),
-			sidebar: r.many.sidebar({
-				from: r.user.id,
-				to: r.sidebar.userId,
-			}),
-		},
-		view: {
-			user: r.one.user({
-				from: r.views.userId,
-				to: r.user.id,
-			}),
-		},
-		sidebar: {
-			user: r.one.user({
-				from: r.sidebar.userId,
-				to: r.user.id,
-			}),
-		},
-		space: {
-			user: r.one.user({
-				from: r.spaces.userId,
-				to: r.user.id,
-			}),
-			notes: r.many.notes({
-				from: r.spaces.id,
-				to: r.notes.spaceId,
-			}),
-		},
-		note: {
-			user: r.one.user({
-				from: r.notes.userId,
-				to: r.user.id,
-			}),
-			space: r.one.spaces({
-				from: r.notes.spaceId,
-				to: r.spaces.id,
-			}),
-			tags: r.many.tags({
-				from: r.noteTags.noteId,
-				to: r.tags.id,
-			}),
-			attachments: r.many.attachments({
-				from: r.notes.id,
-				to: r.attachments.noteId,
-			}),
-		},
-		attachment: {
-			user: r.one.user({
-				from: r.attachments.userId,
-				to: r.user.id,
-			}),
-			note: r.one.notes({
-				from: r.attachments.noteId,
-				to: r.notes.id,
-			}),
-		},
-		tag: {
-			user: r.one.user({
-				from: r.tags.userId,
-				to: r.user.id,
-			}),
-			note: r.many.notes({
-				from: r.tags.id,
-				to: r.noteTags.tagId,
-			}),
-		},
-	}),
+export const noteEmbeddingState = sqliteTable(
+	'note_embedding_state',
+	{
+		noteId: text('note_id')
+			.primaryKey()
+			.references(() => notes.id, { onDelete: 'cascade' }),
+		userId: text('user_id')
+			.notNull()
+			.references(() => user.id, { onDelete: 'cascade' }),
+		contentHash: text('content_hash').notNull(),
+		activeHash: text('active_hash'),
+		status: text('status', { enum: embeddingStateValues })
+			.notNull()
+			.default(embeddingState.pending),
+		activeGeneration: integer('active_generation').notNull().default(0),
+		model: text('model'),
+		dimensions: integer('dimensions'),
+		chunkerVersion: text('chunker_version').notNull(),
+		attempts: integer('attempts').notNull().default(0),
+		nextRetryAt: integer('next_retry_at', { mode: 'timestamp_ms' }),
+		processingAt: integer('processing_at', { mode: 'timestamp_ms' }),
+		claimToken: text('claim_token'),
+		lastErrorCode: text('last_error_code'),
+		indexedAt: integer('indexed_at', { mode: 'timestamp_ms' }),
+		createdAt: integer('created_at', { mode: 'timestamp_ms' })
+			.default(sql`(cast(unixepoch('subsecond') * 1000 as integer))`)
+			.notNull(),
+		updatedAt: integer('updated_at', { mode: 'timestamp_ms' })
+			.default(sql`(cast(unixepoch('subsecond') * 1000 as integer))`)
+			.$onUpdate(() => new Date())
+			.notNull(),
+	},
+	(table) => [
+		index('noteEmbeddingState_userId_status_idx').on(table.userId, table.status),
+		index('noteEmbeddingState_status_nextRetryAt_idx').on(table.status, table.nextRetryAt),
+		index('noteEmbeddingState_status_processingAt_idx').on(table.status, table.processingAt),
+	],
+)
+
+export const noteChunks = sqliteTable(
+	'note_chunks',
+	{
+		noteId: text('note_id')
+			.notNull()
+			.references(() => notes.id, { onDelete: 'cascade' }),
+		generation: integer('generation').notNull(),
+		chunkIndex: integer('chunk_index').notNull(),
+		embedding: blob('embedding', { mode: 'buffer' }).notNull(),
+	},
+	(table) => [primaryKey({ columns: [table.noteId, table.generation, table.chunkIndex] })],
 )

@@ -10,6 +10,10 @@ import {
 	planNoteAttachmentSync,
 } from '#server/utils/attachments/attachment-repository'
 import { db } from '#server/utils/db'
+import { noteIndexUpsertStatement } from '#server/utils/notes/embeddings/embedding-index-store'
+import { noteContentHash } from '#server/utils/notes/embeddings/embedding-normalize'
+import { embeddingConfigured } from '#server/utils/notes/embeddings/embedding-provider'
+import { kickIndexWorker } from '#server/utils/notes/embeddings/embedding-worker'
 import {
 	noteReferenceSyncStatements,
 	resolveNoteReferenceIds,
@@ -21,10 +25,6 @@ import {
 } from '#server/utils/notes/note-repository'
 import { resolveTagIdsForNames, tagLinkInserts } from '#server/utils/notes/note-tags'
 import { extractTagNames } from '#shared/utils/tag'
-import { noteIndexUpsertStatement } from './embeddings/embedding-index-store'
-import { noteContentHash } from './embeddings/embedding-normalize'
-import { embeddingConfigured } from './embeddings/embedding-provider'
-import { kickIndexWorker } from './embeddings/embedding-worker'
 
 export async function updateNote(
 	id: string,

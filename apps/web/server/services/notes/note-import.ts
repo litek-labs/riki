@@ -4,6 +4,10 @@ import { createError } from 'nuxt/server'
 import { z } from 'zod'
 import { notes, spaces } from '#server/db/schemas'
 import { db } from '#server/utils/db'
+import { noteIndexUpsertStatement } from '#server/utils/notes/embeddings/embedding-index-store'
+import { noteContentHash } from '#server/utils/notes/embeddings/embedding-normalize'
+import { embeddingConfigured } from '#server/utils/notes/embeddings/embedding-provider'
+import { kickIndexWorker } from '#server/utils/notes/embeddings/embedding-worker'
 import {
 	noteReferenceIdsForContent,
 	noteReferenceInsertStatements,
@@ -17,10 +21,6 @@ import {
 } from '#server/utils/notes/note-tags'
 import { newId } from '#shared/utils/id'
 import { extractTagNames } from '#shared/utils/tag'
-import { noteIndexUpsertStatement } from './embeddings/embedding-index-store'
-import { noteContentHash } from './embeddings/embedding-normalize'
-import { embeddingConfigured } from './embeddings/embedding-provider'
-import { kickIndexWorker } from './embeddings/embedding-worker'
 
 const { createInsertSchema } = createSchemaFactory({ coerce: { date: true } })
 

@@ -1,0 +1,144 @@
+import type { EmbeddingProvider, EmbeddingTask } from '#server/types/embeddings'
+import type { BatchItem } from 'drizzle-orm/batch'
+import { and, eq, sql } from 'drizzle-orm'
+import { CHUNKER_VERSION, chunkNoteBlocks } from './embedding-chunk'
+import {
+	float32Blob,
+	noteClaimRemovalStatements,
+	noteStaleChunksDelete,
+} from './embedding-index-store'
+import { noteBlocksHash, normalizeNoteMarkdown } from './embedding-normalize'
+import { EmbeddingProviderError } from './embedding-provider'
+import { releaseIndexTask, renewIndexTaskLease } from './embedding-worker-queue'
+import { noteChunks, noteEmbeddingState, notes } from '#server/db/schemas'
+import { db } from '#server/utils/db'
+import { embeddingState } from '#shared/types/embedding'
+
+export async function processIndexTask(
+	task: EmbeddingTask,
+	provider: EmbeddingProvider,
+): Promise<void> {
+	try {
+		const claimToken = task.claimToken
+		if (!claimToken) return
+		const owned = and(
+			eq(noteEmbeddingState.noteId, task.noteId),
+			eq(noteEmbeddingState.userId, task.userId),
+			eq(noteEmbeddingState.status, embeddingState.processing),
+			eq(noteEmbeddingState.claimToken, claimToken),
+		)
+		const [note] = await db
+			.select({ id: notes.id, content: notes.content })
+			.from(notes)
+			.where(and(eq(notes.id, task.noteId), eq(notes.userId, task.userId)))
+			.limit(1)
+		if (!note) {
+			const [otherNote] = await db
+				.select({ id: notes.id })
+				.from(notes)
+				.where(eq(notes.id, task.noteId))
+				.limit(1)
+			if (!otherNote) await db.batch(noteClaimRemovalStatements(task.noteId, claimToken))
+			return
+		}
+
+		const blocks = normalizeNoteMarkdown(note.content)
+		const hash = await noteBlocksHash(blocks)
+		const now = new Date()
+
+		if (task.contentHash !== hash) {
+			await db
+				.update(noteEmbeddingState)
+				.set({
+					contentHash: hash,
+					status: embeddingState.pending,
+					attempts: 0,
+					nextRetryAt: null,
+					lastErrorCode: null,
+					processingAt: null,
+					claimToken: null,
+					updatedAt: now,
+				})
+				.where(owned)
+			return
+		}
+
+		const sameModel = task.model === provider.model
+		const sameDimensions = provider.dimensions === null || task.dimensions === provider.dimensions
+		if (
+			task.activeHash === hash &&
+			sameModel &&
+			sameDimensions &&
+			task.chunkerVersion === CHUNKER_VERSION &&
+			task.indexedAt
+		) {
+			await db
+				.update(noteEmbeddingState)
+				.set({
+					status: embeddingState.indexed,
+					attempts: 0,
+					nextRetryAt: null,
+					lastErrorCode: null,
+					processingAt: null,
+					claimToken: null,
+					updatedAt: now,
+				})
+				.where(and(owned, eq(noteEmbeddingState.contentHash, hash)))
+			return
+		}
+
+		const chunks = chunkNoteBlocks(blocks, provider.maxInputTokens)
+		const vectors: number[][] = []
+		for (let start = 0; start < chunks.length; start += provider.maxBatchSize) {
+			const batch = chunks.slice(start, start + provider.maxBatchSize).map((chunk) => chunk.text)
+			await renewIndexTaskLease(task)
+			vectors.push(...(await provider.embedDocuments(batch)))
+		}
+		if (vectors.length !== chunks.length) throw new EmbeddingProviderError('bad_response', false)
+		const dimensions = vectors[0]?.length ?? provider.dimensions ?? 0
+		if (vectors.some((vector) => vector.length !== dimensions)) {
+			throw new EmbeddingProviderError('bad_response', false)
+		}
+
+		const [maxRow] = await db
+			.select({ value: sql<number | null>`max(${noteChunks.generation})` })
+			.from(noteChunks)
+			.where(eq(noteChunks.noteId, note.id))
+		const generation = (maxRow?.value ?? 0) + 1
+		const rows = chunks.map((chunk, index) => ({
+			noteId: note.id,
+			generation,
+			chunkIndex: chunk.index,
+			embedding: float32Blob(vectors[index]!),
+		}))
+
+		const statements: BatchItem<'sqlite'>[] = []
+		if (rows.length) statements.push(db.insert(noteChunks).values(rows))
+		statements.push(
+			db
+				.update(noteEmbeddingState)
+				.set({
+					status: embeddingState.indexed,
+					activeGeneration: generation,
+					activeHash: hash,
+					model: provider.model,
+					dimensions,
+					chunkerVersion: CHUNKER_VERSION,
+					attempts: 0,
+					nextRetryAt: null,
+					lastErrorCode: null,
+					processingAt: null,
+					claimToken: null,
+					indexedAt: now,
+					updatedAt: now,
+				})
+				.where(and(owned, eq(noteEmbeddingState.contentHash, hash))),
+		)
+		statements.push(noteStaleChunksDelete(note.id))
+		const [first, ...rest] = statements
+		await db.batch([first!, ...rest])
+		await noteStaleChunksDelete(note.id)
+	} catch (error) {
+		await releaseIndexTask(task, error).catch(() => {})
+	}
+}

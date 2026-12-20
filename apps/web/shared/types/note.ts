@@ -99,7 +99,6 @@ export const createNoteBodySchema = z.object({
 })
 
 export type CreateNoteInput = z.input<typeof createNoteBodySchema>
-export type CreateNoteBody = z.output<typeof createNoteBodySchema>
 
 export const updateNoteBodySchema = z
 	.object({
@@ -187,6 +186,12 @@ export const listNotesQuerySchema = z.object({
 		z.array(z.enum(noteVisibility)).optional(),
 	),
 	q: z.string().trim().min(1).optional(),
+	semantic: z
+		.preprocess(
+			(value) => (value === undefined ? undefined : value === true || value === 'true'),
+			z.boolean().optional(),
+		)
+		.default(false),
 })
 
 export type ListNotesQuery = z.output<typeof listNotesQuerySchema>

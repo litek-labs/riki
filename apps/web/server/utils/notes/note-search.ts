@@ -4,8 +4,8 @@ import { and, asc, count, desc, eq, getColumns, gt, inArray, lt, or, sql } from 
 import { noteKeywordCondition } from './note-filter'
 import { notesWithRelations } from './note-repository'
 import { notes, user } from '#server/db/schemas'
-import { hybridSearchNoteIds } from '#server/services/notes/embeddings/embedding-retrieval'
 import { db } from '#server/utils/db'
+import { hybridSearchNoteIds } from '#server/utils/notes/embeddings/embedding-retrieval'
 import { noteSort, noteStatus } from '#shared/types/note'
 
 interface SearchNotesOptions {

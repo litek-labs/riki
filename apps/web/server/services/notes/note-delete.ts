@@ -6,9 +6,9 @@ import {
 	deleteStoredObjects,
 } from '#server/utils/attachments/attachment-repository'
 import { db } from '#server/utils/db'
+import { noteIndexRemovalStatements } from '#server/utils/notes/embeddings/embedding-index-store'
 import { findOwnedNote } from '#server/utils/notes/note-repository'
 import { requireObjectStorageConfig } from '#server/utils/storage'
-import { noteIndexRemovalStatements } from './embeddings/embedding-index-store'
 
 export async function deleteNote(id: string, userId: string, storage: ObjectStorageConfig) {
 	await findOwnedNote(id, userId, true)
