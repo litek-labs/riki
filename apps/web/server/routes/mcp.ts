@@ -1,49 +1,14 @@
-import type { AuthInfo } from '@modelcontextprotocol/server'
-import { McpServer, createMcpHandler } from '@modelcontextprotocol/server'
-import { createError, defineEventHandler } from 'nuxt/server'
-import * as z from 'zod'
-import { apiKeyFromHeaders } from '#server/utils/session'
+import { defineEventHandler } from 'nuxt/server'
+import { listNotes } from '#server/services/notes/note-list'
+import { getOwnedNote } from '#server/services/notes/note-read'
+import { listSpaces } from '#server/services/spaces/space-list'
+import { listTags } from '#server/services/tags/tag-list'
+import { listViews } from '#server/services/views/view-list'
+import { authenticateMcpRequest } from '#server/utils/mcp/request-auth'
+import { createRikiMcpHandler, handleMcpHttpRequest } from '#server/utils/mcp/server'
 
-const handler = createMcpHandler(
-	() => {
-		const server = new McpServer({ name: 'riki', version: '0.3.0' })
-		server.registerTool(
-			'ping',
-			{ description: 'Check whether the Riki MCP server is reachable.', inputSchema: z.object({}) },
-			() => ({ content: [{ type: 'text', text: 'pong' }] }),
-		)
-		return server
-	},
-	{ legacy: 'reject' },
+const handler = createRikiMcpHandler({ getOwnedNote, listNotes, listTags, listSpaces, listViews })
+
+export default defineEventHandler((event) =>
+	handleMcpHttpRequest(event.req, authenticateMcpRequest, handler),
 )
-
-async function authenticate(request: Request): Promise<AuthInfo | null> {
-	const token = apiKeyFromHeaders(request.headers)
-	if (!token) return null
-	const { valid, key } = await auth.api.verifyApiKey({ body: { key: token } })
-	if (!valid || !key) return null
-	return {
-		token,
-		clientId: key.id,
-		scopes: [],
-		expiresAt: key.expiresAt ? Math.floor(new Date(key.expiresAt).getTime() / 1000) : undefined,
-		extra: {
-			userId: key.referenceId,
-			apiKeyId: key.id,
-			permissions: key.permissions ?? {},
-		},
-	}
-}
-
-export default defineEventHandler(async (event) => {
-	if (event.req.method !== 'POST') {
-		event.res.headers.set('allow', 'POST')
-		throw createError({ status: 405, statusText: 'Method Not Allowed' })
-	}
-	const authInfo = await authenticate(event.req)
-	if (!authInfo) {
-		event.res.headers.set('www-authenticate', 'Bearer')
-		throw createError({ status: 401, statusText: 'Unauthorized' })
-	}
-	return handler.fetch(event.req, { authInfo })
-})
