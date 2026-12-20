@@ -48,7 +48,7 @@ defineRouteMeta({
 })
 
 export default defineEventHandler(async (event) => {
-	const user = await requireAuth(event, { attachments: ['write'] })
+	const user = await requireAuth(event, { general: ['write'] })
 	const body = await readValidatedBody(event, createAttachmentBodySchema)
 	const result = await createAttachment(user.id, body, useRuntimeConfig().s3)
 

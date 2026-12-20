@@ -25,6 +25,6 @@ defineRouteMeta({
 })
 
 export default defineEventHandler(async (event) => {
-	const user = await requireAuth(event, { sidebar: ['read'] })
+	const user = await requireAuth(event, { general: ['read'] })
 	return listSidebar(user.id)
 })

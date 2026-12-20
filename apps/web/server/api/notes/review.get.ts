@@ -37,7 +37,7 @@ defineRouteMeta({
 })
 
 export default defineEventHandler(async (event) => {
-	const user = await requireAuth(event, { notes: ['read'] })
+	const user = await requireAuth(event, { general: ['read'] })
 	const query = await getValidatedQuery(
 		event,
 		z.object({

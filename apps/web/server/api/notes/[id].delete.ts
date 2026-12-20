@@ -43,7 +43,7 @@ defineRouteMeta({
 })
 
 export default defineEventHandler(async (event) => {
-	const user = await requireAuth(event, { notes: ['delete'] })
+	const user = await requireAuth(event, { general: ['delete'] })
 
 	const id = getRouterParam(event, 'id')
 	if (!id) throw createError({ status: 400, statusText: 'Validation failed' })

@@ -34,7 +34,7 @@ defineRouteMeta({
 })
 
 export default defineEventHandler(async (event) => {
-	const user = await requireAuth(event, { spaces: ['write'] })
+	const user = await requireAuth(event, { general: ['write'] })
 	const body = await readValidatedBody(event, createSpaceBodySchema)
 	const space = await createSpace(user.id, body)
 

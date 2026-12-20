@@ -34,7 +34,7 @@ defineRouteMeta({
 })
 
 export default defineEventHandler(async (event) => {
-	const user = await requireAuth(event, { views: ['write'] })
+	const user = await requireAuth(event, { general: ['write'] })
 	const body = await readValidatedBody(event, createViewBodySchema)
 	const view = await createView(user.id, body)
 

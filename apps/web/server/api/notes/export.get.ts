@@ -74,7 +74,7 @@ defineRouteMeta({
 })
 
 export default defineEventHandler(async (event) => {
-	const user = await requireAuth(event, { notes: ['read'] })
+	const user = await requireAuth(event, { general: ['read'] })
 	const exported = await exportNotes(user.id)
 
 	const exportedAt = new Date()

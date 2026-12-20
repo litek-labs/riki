@@ -45,7 +45,7 @@ defineRouteMeta({
 })
 
 export default defineEventHandler(async (event) => {
-	const user = await requireAuth(event, { tags: ['read'] })
+	const user = await requireAuth(event, { general: ['read'] })
 	const query = await getValidatedQuery(event, listTagsQuerySchema)
 	return listTags(user.id, query)
 })

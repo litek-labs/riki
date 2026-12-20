@@ -42,7 +42,13 @@ const defaultPermissions = Object.fromEntries(
 		actions.filter((action) => action !== 'delete'),
 	]),
 ) as ApiKeyPermissions
-
+const permissionOptions = Object.entries(apiKeyPermissions).flatMap(([resource, actions]) =>
+	actions.map((action) => ({
+		resource,
+		action,
+		label: `settings.apiKeys.permissions.${action}`,
+	})),
+)
 const [DefineKeyForm, ReuseKeyForm] = createReusableTemplate()
 
 watch(
@@ -293,24 +299,16 @@ async function copyCreated() {
 					<UInputNumber v-model="form.expiresInDays" :min="1" :max="365" class="w-full" />
 				</UFormField>
 				<div class="flex flex-col gap-2">
-					<span class="text-sm font-medium">{{ $t('settings.apiKeys.permissions') }}</span>
-					<span class="text-xs text-muted">
-						{{ $t('settings.apiKeys.permissionsDescription') }}
+					<span class="text-sm font-medium">
+						{{ $t('settings.apiKeys.permissions.label') }}
 					</span>
-					<div
-						v-for="(actions, resource) in apiKeyPermissions"
-						:key="resource"
-						class="flex flex-col gap-1"
-					>
-						<span class="text-xs font-medium text-muted">
-							{{ $t(`settings.apiKeys.permissionResources.${resource}`) }}
-						</span>
+					<div class="flex flex-col gap-2">
 						<UCheckbox
-							v-for="action in actions"
-							:key="action"
-							:model-value="hasPermission(resource, action)"
-							:label="$t(`settings.apiKeys.permissionActions.${action}`)"
-							@update:model-value="togglePermission(resource, action, $event)"
+							v-for="permission in permissionOptions"
+							:key="`${permission.resource}.${permission.action}`"
+							:model-value="hasPermission(permission.resource, permission.action)"
+							:label="$t(permission.label)"
+							@update:model-value="togglePermission(permission.resource, permission.action, $event)"
 						/>
 					</div>
 				</div>

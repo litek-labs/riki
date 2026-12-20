@@ -123,8 +123,9 @@ export const updateNoteBodySchema = z
 
 export type UpdateNoteBody = z.output<typeof updateNoteBodySchema>
 
-const noteCursorSchema = z
+export const noteCursorSchema = z
 	.string()
+	.max(512)
 	.regex(/^(?:(?:created|updated)-(?:asc|desc):)?\d+:[^:]+:[01]$/)
 	.transform((value) => {
 		const parts = value.split(':')

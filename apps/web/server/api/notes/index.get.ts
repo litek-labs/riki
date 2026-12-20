@@ -545,6 +545,6 @@ defineRouteMeta({
 
 export default defineEventHandler(async (event) => {
 	const query = await getValidatedQuery(event, listNotesQuerySchema)
-	const user = await getOptionalUser(event, { notes: ['read'] })
+	const user = await getOptionalUser(event, { general: ['read'] })
 	return listNotes(user?.id ?? null, query)
 })

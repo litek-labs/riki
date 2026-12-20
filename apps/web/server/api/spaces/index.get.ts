@@ -26,6 +26,6 @@ defineRouteMeta({
 })
 
 export default defineEventHandler(async (event) => {
-	const user = await requireAuth(event, { spaces: ['read'] })
+	const user = await requireAuth(event, { general: ['read'] })
 	return listSpaces(user.id)
 })

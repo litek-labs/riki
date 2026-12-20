@@ -26,6 +26,6 @@ defineRouteMeta({
 })
 
 export default defineEventHandler(async (event) => {
-	const user = await requireAuth(event, { notes: ['delete'] })
+	const user = await requireAuth(event, { general: ['delete'] })
 	return deleteUserIndex(user.id)
 })

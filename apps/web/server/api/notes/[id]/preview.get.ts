@@ -53,7 +53,7 @@ defineRouteMeta({
 })
 
 export default defineEventHandler(async (event) => {
-	const user = await getOptionalUser(event, { notes: ['read'] })
+	const user = await getOptionalUser(event, { general: ['read'] })
 	const id = getRouterParam(event, 'id')
 	if (!id) throw createError({ status: 404, statusText: 'Note not found' })
 

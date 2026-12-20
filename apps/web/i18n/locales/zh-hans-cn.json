@@ -210,24 +210,14 @@
 			"lastUsedAt": "最后使用于 {date}",
 			"requestCount": "请求次数 {count}",
 			"days": "天数",
-			"permissions": "权限范围",
-			"permissionsDescription": "控制此密钥可通过 REST API 和 MCP 执行的操作。",
-			"permissionResources": {
-				"notes": "笔记",
-				"spaces": "空间",
-				"tags": "标签",
-				"views": "视图",
-				"sidebar": "侧边栏",
-				"attachments": "附件",
-				"links": "链接预览"
-			},
-			"permissionActions": {
-				"read": "读取",
-				"create": "新建",
-				"edit": "编辑正文",
-				"organize": "修改状态、空间或可见性",
-				"delete": "删除",
-				"write": "创建和编辑"
+			"permissions": {
+				"label": "权限范围",
+				"read": "读取笔记、空间、标签和视图",
+				"write": "创建和编辑空间、视图，上传附件",
+				"delete": "删除笔记、空间、标签、视图和附件",
+				"create": "创建笔记",
+				"edit": "编辑笔记正文",
+				"organize": "修改笔记状态、空间、可见性"
 			},
 			"show": "显示密钥",
 			"hide": "隐藏密钥",

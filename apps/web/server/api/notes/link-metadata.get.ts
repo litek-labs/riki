@@ -51,7 +51,7 @@ defineRouteMeta({
 })
 
 export default defineEventHandler(async (event) => {
-	await requireAuth(event, { links: ['read'] })
+	await requireAuth(event, { general: ['read'] })
 	const query = await getValidatedQuery(event, querySchema)
 	return getNoteLinkMetadata(query.url)
 })

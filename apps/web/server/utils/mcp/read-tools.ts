@@ -212,7 +212,7 @@ export function registerReadTools(
 			},
 		},
 		async ({ id }) =>
-			runAuthorizedRead(context, { notes: ['read'] }, async (authorized) => {
+			runAuthorizedRead(context, { general: ['read'] }, async (authorized) => {
 				const note = await deps.getOwnedNote(id, authorized.userId)
 				return mapNote(note)
 			}),
@@ -234,7 +234,7 @@ export function registerReadTools(
 			},
 		},
 		async (input) =>
-			runAuthorizedRead(context, { notes: ['read'] }, async (authorized) => {
+			runAuthorizedRead(context, { general: ['read'] }, async (authorized) => {
 				const result = await deps.listNotes(authorized.userId, {
 					...input,
 					semantic: false,
@@ -265,7 +265,7 @@ export function registerReadTools(
 				},
 			},
 			async (input) =>
-				runAuthorizedRead(context, { tags: ['read'] }, async (authorized) => ({
+				runAuthorizedRead(context, { general: ['read'] }, async (authorized) => ({
 					items: await listTags(authorized.userId, input),
 				})),
 		)
@@ -289,7 +289,7 @@ export function registerReadTools(
 				},
 			},
 			async () =>
-				runAuthorizedRead(context, { spaces: ['read'] }, async (authorized) => ({
+				runAuthorizedRead(context, { general: ['read'] }, async (authorized) => ({
 					items: await listSpaces(authorized.userId),
 				})),
 		)
@@ -313,7 +313,7 @@ export function registerReadTools(
 				},
 			},
 			async () =>
-				runAuthorizedRead(context, { views: ['read'] }, async (authorized) => ({
+				runAuthorizedRead(context, { general: ['read'] }, async (authorized) => ({
 					items: (await listViews(authorized.userId)).map(mapView),
 				})),
 		)

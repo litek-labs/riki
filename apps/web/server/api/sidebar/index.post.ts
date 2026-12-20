@@ -39,7 +39,7 @@ defineRouteMeta({
 })
 
 export default defineEventHandler(async (event) => {
-	const user = await requireAuth(event, { sidebar: ['write'] })
+	const user = await requireAuth(event, { general: ['write'] })
 	const body = await readValidatedBody(event, pinSidebarBodySchema)
 	return pinSidebar(user.id, body)
 })

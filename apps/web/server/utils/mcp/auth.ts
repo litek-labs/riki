@@ -2,7 +2,6 @@ import type { ApiKeyPermissions } from '#shared/types/api-key'
 import type { AuthInfo } from '@modelcontextprotocol/server'
 import { role } from 'better-auth/plugins/access'
 import { McpToolError } from './tool-result'
-import { apiKeyPermissions } from '#shared/types/api-key'
 
 export interface McpAuthContext {
 	userId: string
@@ -17,26 +16,10 @@ interface McpApiKeyRecord {
 	permissions?: unknown
 }
 
-const knownPermissions = apiKeyPermissions as Record<string, readonly string[]>
-
 export function normalizeApiKeyPermissions(value: unknown): ApiKeyPermissions {
-	if (!value || typeof value !== 'object' || Array.isArray(value)) return {}
-	const source = value as Record<string, unknown>
-	const normalized: ApiKeyPermissions = {}
-	for (const [resource, allowed] of Object.entries(knownPermissions)) {
-		const actions = source[resource]
-		if (!Array.isArray(actions)) continue
-		const allowedSet = new Set(allowed)
-		const granted = [
-			...new Set(
-				actions.filter(
-					(action): action is string => typeof action === 'string' && allowedSet.has(action),
-				),
-			),
-		]
-		if (granted.length) normalized[resource] = granted
-	}
-	return normalized
+	return value && typeof value === 'object' && !Array.isArray(value)
+		? (value as ApiKeyPermissions)
+		: {}
 }
 
 export function hasApiKeyPermissions(
@@ -44,7 +27,11 @@ export function hasApiKeyPermissions(
 	required: ApiKeyPermissions,
 ): boolean {
 	if (Object.keys(required).length === 0) return true
-	return role(granted as Parameters<typeof role>[0]).authorize(required).success
+	try {
+		return role(granted).authorize(required).success
+	} catch {
+		return false
+	}
 }
 
 function expiresAtSeconds(value: McpApiKeyRecord['expiresAt']): number | undefined {
