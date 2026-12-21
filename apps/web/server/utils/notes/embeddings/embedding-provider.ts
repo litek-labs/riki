@@ -143,23 +143,33 @@ function workersAiProvider(config: EmbeddingConfig): EmbeddingProvider {
 	}
 }
 
-function validPositiveInteger(value: unknown): value is number {
-	return typeof value === 'number' && Number.isInteger(value) && value > 0
+function integerInRange(value: unknown, min: number, max: number): value is number {
+	return typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max
+}
+
+function validBaseUrl(value: string): boolean {
+	if (!value.trim()) return true
+	try {
+		const url = new URL(value)
+		return (url.protocol === 'http:' || url.protocol === 'https:') && Boolean(url.hostname)
+	} catch {
+		return false
+	}
 }
 
 function validEmbeddingConfig(config: EmbeddingConfig): boolean {
 	if (!config.enabled || typeof config.model !== 'string' || !config.model.trim()) return false
 	if (
-		!validPositiveInteger(config.timeoutMs) ||
-		!validPositiveInteger(config.maxBatchSize) ||
-		!validPositiveInteger(config.maxInputTokens)
+		!integerInRange(config.timeoutMs, 1_000, 120_000) ||
+		!integerInRange(config.maxBatchSize, 1, 256) ||
+		!integerInRange(config.maxInputTokens, 1, 32_768) ||
+		!integerInRange(config.dimensions, 0, 8_192)
 	) {
 		return false
 	}
-	if (!Number.isInteger(config.dimensions) || config.dimensions < 0) return false
 	switch (config.provider) {
 		case 'openai':
-			return Boolean(config.apiKey.trim() || config.baseUrl.trim())
+			return Boolean(config.apiKey.trim() || config.baseUrl.trim()) && validBaseUrl(config.baseUrl)
 		case 'workers-ai':
 			return Boolean(config.accountId.trim() && config.apiKey.trim())
 		default:

@@ -1,9 +1,9 @@
 import type { EmbeddingProvider, EmbeddingTask } from '#server/types/embeddings'
-import type { BatchItem } from 'drizzle-orm/batch'
 import { and, eq, sql } from 'drizzle-orm'
 import { CHUNKER_VERSION, chunkNoteBlocks } from './embedding-chunk'
 import {
 	float32Blob,
+	noteChunksInsertStatements,
 	noteClaimRemovalStatements,
 	noteStaleChunksDelete,
 } from './embedding-index-store'
@@ -67,6 +67,7 @@ export async function processIndexTask(
 		const sameDimensions = provider.dimensions === null || task.dimensions === provider.dimensions
 		if (
 			task.activeHash === hash &&
+			task.activeGeneration > 0 &&
 			sameModel &&
 			sameDimensions &&
 			task.chunkerVersion === CHUNKER_VERSION &&
@@ -105,15 +106,18 @@ export async function processIndexTask(
 			.from(noteChunks)
 			.where(eq(noteChunks.noteId, note.id))
 		const generation = (maxRow?.value ?? 0) + 1
-		const rows = chunks.map((chunk, index) => ({
+		const indexedAt = new Date()
+		const statements = noteChunksInsertStatements({
 			noteId: note.id,
+			userId: task.userId,
+			contentHash: hash,
+			claimToken,
 			generation,
-			chunkIndex: chunk.index,
-			embedding: float32Blob(vectors[index]!),
-		}))
-
-		const statements: BatchItem<'sqlite'>[] = []
-		if (rows.length) statements.push(db.insert(noteChunks).values(rows))
+			rows: chunks.map((chunk, index) => ({
+				chunkIndex: chunk.index,
+				embedding: float32Blob(vectors[index]!),
+			})),
+		})
 		statements.push(
 			db
 				.update(noteEmbeddingState)
@@ -129,16 +133,22 @@ export async function processIndexTask(
 					lastErrorCode: null,
 					processingAt: null,
 					claimToken: null,
-					indexedAt: now,
-					updatedAt: now,
+					indexedAt,
+					updatedAt: indexedAt,
 				})
 				.where(and(owned, eq(noteEmbeddingState.contentHash, hash))),
 		)
-		statements.push(noteStaleChunksDelete(note.id))
+		statements.push(
+			noteStaleChunksDelete({
+				noteId: note.id,
+				userId: task.userId,
+				activeGeneration: generation,
+				activeHash: hash,
+			}),
+		)
 		const [first, ...rest] = statements
 		await db.batch([first!, ...rest])
-		await noteStaleChunksDelete(note.id)
 	} catch (error) {
-		await releaseIndexTask(task, error).catch(() => {})
+		await releaseIndexTask(task, error)
 	}
 }

@@ -4,9 +4,11 @@ import { claimIndexTasks, nextIndexTaskRetryDelay, RETRY_BASE_MS } from './embed
 
 let running = false
 let rerun = false
+let stopped = false
 let retryTimer: ReturnType<typeof setTimeout> | null = null
 
 function scheduleWorkerRetry(delayMs: number): void {
+	if (stopped) return
 	if (retryTimer) clearTimeout(retryTimer)
 	retryTimer = setTimeout(() => {
 		retryTimer = null
@@ -15,7 +17,21 @@ function scheduleWorkerRetry(delayMs: number): void {
 	retryTimer.unref?.()
 }
 
+export function startIndexWorker(): void {
+	stopped = false
+}
+
+export function stopIndexWorker(): void {
+	stopped = true
+	rerun = false
+	if (retryTimer) {
+		clearTimeout(retryTimer)
+		retryTimer = null
+	}
+}
+
 export function kickIndexWorker(): void {
+	if (stopped) return
 	if (running) {
 		rerun = true
 		return
@@ -23,7 +39,7 @@ export function kickIndexWorker(): void {
 	running = true
 	void runIndexWorker().finally(() => {
 		running = false
-		if (rerun) {
+		if (!stopped && rerun) {
 			rerun = false
 			kickIndexWorker()
 		}
@@ -34,6 +50,7 @@ async function runIndexWorker(): Promise<void> {
 	let failed = false
 	try {
 		for (;;) {
+			if (stopped) break
 			const provider = getEmbeddingProvider()
 			if (!provider) break
 			const claimed = await claimIndexTasks()
@@ -43,16 +60,18 @@ async function runIndexWorker(): Promise<void> {
 	} catch {
 		failed = true
 	} finally {
-		let delay: number | null = null
-		let retryFailed = failed
-		if (getEmbeddingProvider()) {
-			try {
-				delay = await nextIndexTaskRetryDelay()
-			} catch {
-				retryFailed = true
+		if (!stopped) {
+			let delay: number | null = null
+			let retryFailed = failed
+			if (getEmbeddingProvider()) {
+				try {
+					delay = await nextIndexTaskRetryDelay()
+				} catch {
+					retryFailed = true
+				}
 			}
+			if (delay !== null) scheduleWorkerRetry(delay)
+			else if (retryFailed) scheduleWorkerRetry(RETRY_BASE_MS)
 		}
-		if (delay !== null) scheduleWorkerRetry(delay)
-		else if (retryFailed) scheduleWorkerRetry(RETRY_BASE_MS)
 	}
 }

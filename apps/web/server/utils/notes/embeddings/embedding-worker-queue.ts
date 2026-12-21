@@ -52,7 +52,7 @@ export async function claimIndexTasks(): Promise<EmbeddingTask[]> {
 		.select({ noteId: noteEmbeddingState.noteId })
 		.from(noteEmbeddingState)
 		.where(claimableCondition)
-		.orderBy(asc(noteEmbeddingState.updatedAt))
+		.orderBy(asc(noteEmbeddingState.updatedAt), asc(noteEmbeddingState.noteId))
 		.limit(WORKER_BATCH)
 	return db
 		.update(noteEmbeddingState)
@@ -63,7 +63,7 @@ export async function claimIndexTasks(): Promise<EmbeddingTask[]> {
 			nextRetryAt: null,
 			updatedAt: now,
 		})
-		.where(inArray(noteEmbeddingState.noteId, claimable))
+		.where(and(inArray(noteEmbeddingState.noteId, claimable), claimableCondition))
 		.returning()
 }
 

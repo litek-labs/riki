@@ -21,6 +21,7 @@ export function noteIndexUpsertStatement(
 	noteId: string,
 	userId: string,
 	contentHash: string,
+	options?: { force?: boolean },
 ): BatchItem<'sqlite'> {
 	const now = new Date()
 	return db
@@ -45,19 +46,80 @@ export function noteIndexUpsertStatement(
 				processingAt: null,
 				claimToken: null,
 				updatedAt: now,
+				...(options?.force && {
+					activeHash: null,
+					activeGeneration: 0,
+					model: null,
+					dimensions: null,
+					indexedAt: null,
+				}),
 			},
 		})
 }
 
-export function noteStaleChunksDelete(noteId: string) {
-	return db
-		.delete(noteChunks)
-		.where(
-			and(
-				eq(noteChunks.noteId, noteId),
-				sql`${noteChunks.generation} <> coalesce((select ${noteEmbeddingState.activeGeneration} from ${noteEmbeddingState} where ${noteEmbeddingState.noteId} = ${noteId}), 0)`,
+const CHUNK_INSERT_ROWS = 20
+
+export function noteChunksInsertStatements(input: {
+	noteId: string
+	userId: string
+	contentHash: string
+	claimToken: string
+	generation: number
+	rows: { chunkIndex: number; embedding: Buffer }[]
+}): BatchItem<'sqlite'>[] {
+	const owned = sql`exists (
+		select 1 from ${noteEmbeddingState}
+		where ${noteEmbeddingState.noteId} = ${input.noteId}
+			and ${noteEmbeddingState.userId} = ${input.userId}
+			and ${noteEmbeddingState.status} = ${embeddingState.processing}
+			and ${noteEmbeddingState.claimToken} = ${input.claimToken}
+			and ${noteEmbeddingState.contentHash} = ${input.contentHash}
+	)`
+	const statements: BatchItem<'sqlite'>[] = []
+	for (let start = 0; start < input.rows.length; start += CHUNK_INSERT_ROWS) {
+		const values = sql.join(
+			input.rows
+				.slice(start, start + CHUNK_INSERT_ROWS)
+				.map(
+					(row) =>
+						sql`(${input.noteId}, ${input.generation}, ${row.chunkIndex}, ${sql.param(row.embedding, noteChunks.embedding)})`,
+				),
+			sql`, `,
+		)
+		statements.push(
+			db.insert(noteChunks).select(
+				sql`with chunk_rows(note_id, generation, chunk_index, embedding) as (
+						values ${values}
+					)
+					select chunk_rows.note_id, chunk_rows.generation, chunk_rows.chunk_index, chunk_rows.embedding
+					from chunk_rows
+					where ${owned}`,
 			),
 		)
+	}
+	return statements
+}
+
+export function noteStaleChunksDelete(input: {
+	noteId: string
+	userId: string
+	activeGeneration: number
+	activeHash: string
+}) {
+	return db.delete(noteChunks).where(
+		and(
+			eq(noteChunks.noteId, input.noteId),
+			sql`${noteChunks.generation} <> ${input.activeGeneration}`,
+			sql`exists (
+					select 1 from ${noteEmbeddingState}
+					where ${noteEmbeddingState.noteId} = ${input.noteId}
+						and ${noteEmbeddingState.userId} = ${input.userId}
+						and ${noteEmbeddingState.status} = ${embeddingState.indexed}
+						and ${noteEmbeddingState.activeGeneration} = ${input.activeGeneration}
+						and ${noteEmbeddingState.activeHash} = ${input.activeHash}
+				)`,
+		),
+	)
 }
 
 export function noteClaimRemovalStatements(
