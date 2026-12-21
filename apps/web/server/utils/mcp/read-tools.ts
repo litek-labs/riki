@@ -1,13 +1,12 @@
-import type { ApiKeyPermissions } from '#shared/types/api-key'
 import type { NoteAttachment } from '#shared/types/attachment'
 import type { ListNotesQuery, ListNotesResponse, NoteListItem } from '#shared/types/note'
 import type { SpaceListItem } from '#shared/types/space'
 import type { TagListItem } from '#shared/types/tag'
 import type { View } from '#shared/types/view'
-import type { CallToolResult, McpServer } from '@modelcontextprotocol/server'
+import type { McpAuthContext } from './auth'
+import type { McpServer } from '@modelcontextprotocol/server'
 import * as z from 'zod'
-import { requireMcpPermission, type McpAuthContext } from './auth'
-import { toolError, toolSuccess } from './tool-result'
+import { runAuthorizedTool } from './run-tool'
 import { entityIconSchema } from '#shared/types/icon'
 import { noteCursorSchema, noteSort, noteStatus, noteVisibility } from '#shared/types/note'
 import { viewFilterSchema } from '#shared/types/view'
@@ -41,6 +40,24 @@ export const noteListInputSchema = z.object({
 	spaceId: boundedIdSchema.optional().describe('Only notes in this space.'),
 	tagIds: z.array(boundedIdSchema).max(50).optional().describe('Only notes having all these tags.'),
 	q: z.string().trim().min(1).max(200).optional().describe('Content substring to match.'),
+})
+
+export const noteSearchInputSchema = z.object({
+	q: z.string().trim().min(1).max(200).describe('Search query matched by keyword and meaning.'),
+	limit: z
+		.number()
+		.int()
+		.min(1)
+		.max(50)
+		.default(20)
+		.describe('Maximum number of notes to return (1-50).'),
+	status: z
+		.array(z.enum(noteStatus))
+		.max(4)
+		.optional()
+		.describe('Only notes with one of these statuses.'),
+	spaceId: boundedIdSchema.optional().describe('Only notes in this space.'),
+	tagIds: z.array(boundedIdSchema).max(50).optional().describe('Only notes having all these tags.'),
 })
 
 const isoDateSchema = z.string().describe('ISO 8601 timestamp.')
@@ -81,6 +98,11 @@ const noteListItemSchema = z.object({
 export const noteListOutputSchema = z.object({
 	items: z.array(noteListItemSchema),
 	nextCursor: z.string().nullable(),
+	total: z.number().int().nonnegative(),
+})
+
+export const noteSearchOutputSchema = z.object({
+	items: z.array(noteListItemSchema),
 	total: z.number().int().nonnegative(),
 })
 
@@ -140,7 +162,7 @@ function mapAttachment(attachment: NoteAttachment) {
 	}
 }
 
-function mapNote(note: McpReadNoteRecord) {
+export function mapNote(note: McpReadNoteRecord) {
 	return {
 		id: note.id,
 		content: note.content,
@@ -179,19 +201,6 @@ function mapView(view: View) {
 	}
 }
 
-async function runAuthorizedRead(
-	context: McpAuthContext | null,
-	required: ApiKeyPermissions,
-	action: (authorized: McpAuthContext) => Promise<object>,
-): Promise<CallToolResult> {
-	try {
-		const authorized = requireMcpPermission(context, required)
-		return toolSuccess(await action(authorized))
-	} catch (error) {
-		return toolError(error)
-	}
-}
-
 export function registerReadTools(
 	server: McpServer,
 	context: McpAuthContext | null,
@@ -212,7 +221,7 @@ export function registerReadTools(
 			},
 		},
 		async ({ id }) =>
-			runAuthorizedRead(context, { general: ['read'] }, async (authorized) => {
+			runAuthorizedTool(context, { general: ['read'] }, async (authorized) => {
 				const note = await deps.getOwnedNote(id, authorized.userId)
 				return mapNote(note)
 			}),
@@ -234,7 +243,7 @@ export function registerReadTools(
 			},
 		},
 		async (input) =>
-			runAuthorizedRead(context, { general: ['read'] }, async (authorized) => {
+			runAuthorizedTool(context, { general: ['read'] }, async (authorized) => {
 				const result = await deps.listNotes(authorized.userId, {
 					...input,
 					semantic: false,
@@ -244,6 +253,32 @@ export function registerReadTools(
 					nextCursor: result.nextCursor,
 					total: result.total,
 				}
+			}),
+	)
+
+	server.registerTool(
+		'note_search',
+		{
+			title: 'Search notes',
+			description:
+				'Search notes owned by the authenticated user with hybrid keyword and semantic ranking, falling back to keyword search. Returns excerpts.',
+			inputSchema: noteSearchInputSchema,
+			outputSchema: noteSearchOutputSchema,
+			annotations: {
+				readOnlyHint: true,
+				destructiveHint: false,
+				idempotentHint: true,
+				openWorldHint: false,
+			},
+		},
+		async (input) =>
+			runAuthorizedTool(context, { general: ['read'] }, async (authorized) => {
+				const result = await deps.listNotes(authorized.userId, {
+					...input,
+					sort: noteSort.createdDesc,
+					semantic: true,
+				})
+				return { items: result.items.map(mapListItem), total: result.total }
 			}),
 	)
 
@@ -265,7 +300,7 @@ export function registerReadTools(
 				},
 			},
 			async (input) =>
-				runAuthorizedRead(context, { general: ['read'] }, async (authorized) => ({
+				runAuthorizedTool(context, { general: ['read'] }, async (authorized) => ({
 					items: await listTags(authorized.userId, input),
 				})),
 		)
@@ -289,7 +324,7 @@ export function registerReadTools(
 				},
 			},
 			async () =>
-				runAuthorizedRead(context, { general: ['read'] }, async (authorized) => ({
+				runAuthorizedTool(context, { general: ['read'] }, async (authorized) => ({
 					items: await listSpaces(authorized.userId),
 				})),
 		)
@@ -313,7 +348,7 @@ export function registerReadTools(
 				},
 			},
 			async () =>
-				runAuthorizedRead(context, { general: ['read'] }, async (authorized) => ({
+				runAuthorizedTool(context, { general: ['read'] }, async (authorized) => ({
 					items: (await listViews(authorized.userId)).map(mapView),
 				})),
 		)

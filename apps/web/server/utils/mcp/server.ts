@@ -1,13 +1,19 @@
 import type { McpReadDependencies } from './read-tools'
+import type { McpWriteDependencies } from './write-tools'
 import type { AuthInfo, McpHttpHandler } from '@modelcontextprotocol/server'
 import { McpServer, createMcpHandler } from '@modelcontextprotocol/server'
 import * as z from 'zod'
 import { readMcpAuthContext } from './auth'
 import { registerReadTools } from './read-tools'
+import { registerWriteTools } from './write-tools'
+
+export interface McpDependencies extends McpReadDependencies {
+	write?: McpWriteDependencies
+}
 
 export function createRikiMcpServer(
 	authInfo: AuthInfo | undefined,
-	deps: McpReadDependencies,
+	deps: McpDependencies,
 ): McpServer {
 	const server = new McpServer({ name: 'riki', version: '0.3.0' })
 	server.registerTool(
@@ -25,11 +31,13 @@ export function createRikiMcpServer(
 		},
 		() => ({ content: [{ type: 'text', text: 'pong' }] }),
 	)
-	registerReadTools(server, readMcpAuthContext(authInfo), deps)
+	const context = readMcpAuthContext(authInfo)
+	registerReadTools(server, context, deps)
+	if (deps.write) registerWriteTools(server, context, deps.write)
 	return server
 }
 
-export function createRikiMcpHandler(deps: McpReadDependencies): McpHttpHandler {
+export function createRikiMcpHandler(deps: McpDependencies): McpHttpHandler {
 	return createMcpHandler((context) => createRikiMcpServer(context.authInfo, deps), {
 		legacy: 'reject',
 	})

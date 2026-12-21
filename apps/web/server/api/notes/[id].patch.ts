@@ -1,4 +1,3 @@
-import type { ApiKeyPermissions } from '#shared/types/api-key'
 import {
 	createError,
 	defineEventHandler,
@@ -7,6 +6,7 @@ import {
 	useRuntimeConfig,
 } from 'nuxt/server'
 import { updateNote } from '#server/services/notes/note-update'
+import { requiredNoteUpdatePermissions } from '#server/utils/notes/note-permissions'
 import { requireAuth } from '#server/utils/session'
 import { updateNoteBodySchema } from '#shared/types/note'
 
@@ -60,10 +60,6 @@ export default defineEventHandler(async (event) => {
 	if (!id) throw createError({ status: 400, statusText: 'Validation failed' })
 
 	const body = await readValidatedBody(event, updateNoteBodySchema)
-	const required: ApiKeyPermissions = {}
-	if (body.content !== undefined || body.attachmentIds !== undefined) required.notes = ['edit']
-	if (body.status !== undefined || body.spaceId !== undefined || body.visibility !== undefined)
-		required.notes = [...(required.notes ?? []), 'organize']
-	const user = await requireAuth(event, required)
+	const user = await requireAuth(event, requiredNoteUpdatePermissions(body))
 	return updateNote(id, user.id, body, useRuntimeConfig().s3)
 })

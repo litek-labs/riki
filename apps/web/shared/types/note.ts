@@ -84,9 +84,12 @@ export const noteSort = {
 export type NoteSort = (typeof noteSort)[keyof typeof noteSort]
 export const noteSortValues = Object.values(noteSort) as [NoteSort, ...NoteSort[]]
 
+export const noteIdSchema = z.string().trim().min(1).max(64)
+export const noteContentSchema = z.string().trim().min(1)
+
 export const createNoteBodySchema = z.object({
-	id: z.string().trim().min(1).max(64).optional(),
-	content: z.string().trim().min(1),
+	id: noteIdSchema.optional(),
+	content: noteContentSchema,
 	spaceId: z
 		.string()
 		.trim()
@@ -100,26 +103,30 @@ export const createNoteBodySchema = z.object({
 
 export type CreateNoteInput = z.input<typeof createNoteBodySchema>
 
-export const updateNoteBodySchema = z
-	.object({
-		content: z.string().trim().min(1).optional(),
-		spaceId: z.union([z.string().trim().min(1), z.null()]).optional(),
-		visibility: z.enum(noteVisibility).optional(),
-		status: z.enum(noteStatus).optional(),
-		updatedAt: z.number().int().positive().optional(),
-		attachmentIds: z.array(z.string().trim().min(1)).max(50).optional(),
-	})
-	.refine(
-		(body) =>
-			body.content !== undefined ||
-			body.spaceId !== undefined ||
-			body.status !== undefined ||
-			body.visibility !== undefined ||
-			body.attachmentIds !== undefined,
-		{
-			message: 'Empty update',
-		},
+export const updateNoteBodyFieldsSchema = z.object({
+	content: noteContentSchema.optional(),
+	spaceId: z.union([z.string().trim().min(1), z.null()]).optional(),
+	visibility: z.enum(noteVisibility).optional(),
+	status: z.enum(noteStatus).optional(),
+	updatedAt: z.number().int().positive().optional(),
+	attachmentIds: z.array(z.string().trim().min(1)).max(50).optional(),
+})
+
+export type UpdateNoteBodyFields = z.output<typeof updateNoteBodyFieldsSchema>
+
+export function hasNoteUpdateFields(body: UpdateNoteBodyFields) {
+	return (
+		body.content !== undefined ||
+		body.spaceId !== undefined ||
+		body.status !== undefined ||
+		body.visibility !== undefined ||
+		body.attachmentIds !== undefined
 	)
+}
+
+export const updateNoteBodySchema = updateNoteBodyFieldsSchema.refine(hasNoteUpdateFields, {
+	message: 'Empty update',
+})
 
 export type UpdateNoteBody = z.output<typeof updateNoteBodySchema>
 
