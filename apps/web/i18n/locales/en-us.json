@@ -52,7 +52,10 @@
 		"placeholder": "Type a command or search...",
 		"commands": "Commands",
 		"notes": "Notes",
-		"navigate": "Navigate"
+		"navigate": "Navigate",
+		"semanticSearch": "Search semantically",
+		"semanticResults": "Semantic results",
+		"semanticSearching": "Searching semantically..."
 	},
 	"auth": {
 		"signIn": "Sign in",

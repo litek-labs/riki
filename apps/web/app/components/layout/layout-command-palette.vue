@@ -24,6 +24,7 @@ const emit = defineEmits<{
 const { t } = useI18n()
 const appConfig = useAppConfig()
 const overlay = useOverlay()
+const toast = useToast()
 const session = useAuthSession()
 const noteStore = useNoteStore()
 const spaceStore = useSpaceStore()
@@ -36,7 +37,19 @@ const searchTerm = ref('')
 const debouncedSearchTerm = refDebounced(searchTerm, 250)
 const searching = ref(false)
 const noteResults = ref<NoteListItem[]>([])
+const semanticSearching = ref(false)
+const semanticEnabled = ref(false)
+const semanticTerm = ref('')
+const semanticResults = ref<NoteListItem[]>([])
 let searchId = 0
+let semanticSearchId = 0
+
+function resetSemanticSearch() {
+	semanticSearchId++
+	semanticSearching.value = false
+	semanticTerm.value = ''
+	semanticResults.value = []
+}
 
 const spaceFormModal = overlay.create(LazyNoteSpaceFormModal)
 const viewFormModal = overlay.create(LazyNoteViewFormModal)
@@ -45,6 +58,7 @@ watch(userId, () => {
 	searchId++
 	searching.value = false
 	noteResults.value = []
+	resetSemanticSearch()
 })
 
 watch(
@@ -53,6 +67,7 @@ watch(
 		searchId++
 		searching.value = false
 		noteResults.value = []
+		resetSemanticSearch()
 		if (isOpen && props.scope) applyScope(props.scope)
 		searchTerm.value = props.query ?? ''
 	},
@@ -101,13 +116,97 @@ function noteItem(note: NoteListItem): CommandPaletteItem {
 	}
 }
 
+async function searchSemantically() {
+	const term = searchTerm.value.trim()
+	if (!term || !signedIn.value || semanticSearching.value) return
+	const id = ++semanticSearchId
+	semanticTerm.value = term
+	semanticSearching.value = true
+	semanticResults.value = []
+	try {
+		const data = await $fetch<ListNotesResponse>('/api/notes', {
+			query: {
+				limit: 8,
+				...noteQueryFromFilter({ ...explicitFilter.value, q: term }),
+				semantic: true,
+			},
+		})
+		if (id !== semanticSearchId) return
+		semanticResults.value = data.items.filter((note) => note.userId === userId.value)
+	} catch (error) {
+		if (id !== semanticSearchId) return
+		semanticTerm.value = ''
+		semanticResults.value = []
+		toast.add({
+			title: t('common.actionFailed', { action: t('settings.ai.embedding.label') }),
+			description: error instanceof Error ? error.message : undefined,
+			color: 'error',
+		})
+	} finally {
+		if (id === semanticSearchId) semanticSearching.value = false
+	}
+}
+
 const noteGroup = computed<CommandPaletteGroup | null>(() => {
-	if (!signedIn.value || !searchTerm.value.trim() || !noteResults.value.length) return null
+	if (
+		!signedIn.value ||
+		semanticTerm.value ||
+		!searchTerm.value.trim() ||
+		!noteResults.value.length
+	) {
+		return null
+	}
 	return {
 		id: 'notes',
 		label: t('commandPalette.notes'),
 		ignoreFilter: true,
 		items: noteResults.value.map(noteItem),
+	}
+})
+
+const semanticActionGroup = computed<CommandPaletteGroup | null>(() => {
+	const term = searchTerm.value.trim()
+	if (!signedIn.value || !semanticEnabled.value || !term || semanticTerm.value) return null
+	return {
+		id: 'semantic-action',
+		label: t('settings.ai.label'),
+		ignoreFilter: true,
+		items: [
+			{
+				label: t('commandPalette.semanticSearch'),
+				icon: appConfig.ui.icons.sparkles,
+				onSelect: () => {
+					void searchSemantically()
+				},
+			},
+		],
+	}
+})
+
+const semanticResultsGroup = computed<CommandPaletteGroup | null>(() => {
+	if (!signedIn.value || !semanticTerm.value) return null
+	const items: CommandPaletteItem[] = semanticSearching.value
+		? [
+				{
+					label: t('commandPalette.semanticSearching'),
+					loading: true,
+					disabled: true,
+				},
+			]
+		: semanticResults.value.length
+			? semanticResults.value.map(noteItem)
+			: [
+					{
+						label: t('common.noMatch'),
+						icon: appConfig.ui.icons.search,
+						disabled: true,
+					},
+				]
+	return {
+		id: 'semantic-results',
+		label: t('commandPalette.semanticResults'),
+		ignoreFilter: true,
+		items,
 	}
 })
 
@@ -158,7 +257,9 @@ const groups = computed<CommandPaletteGroup[]>(() => {
 			items: commands.value,
 		})
 	}
+	if (semanticActionGroup.value) rows.push(semanticActionGroup.value)
 	if (noteGroup.value) rows.push(noteGroup.value)
+	if (semanticResultsGroup.value) rows.push(semanticResultsGroup.value)
 	const navigation: CommandPaletteItem[] = [
 		navItem(t('note.library'), appConfig.ui.icons.note, { name: 'index' }),
 		navItem(t('note.inbox'), appConfig.ui.icons.inbox, { name: 'inbox' }),
@@ -190,12 +291,16 @@ watch(searchTerm, (value) => {
 	noteResults.value = []
 	const term = value.trim()
 	searching.value = Boolean(term && signedIn.value)
+	resetSemanticSearch()
 })
+
+watch(semanticEnabled, resetSemanticSearch)
+watch(explicitFilter, resetSemanticSearch, { deep: true })
 
 watch([debouncedSearchTerm, userId, explicitFilter], async ([value]) => {
 	const term = value.trim()
 	const id = ++searchId
-	if (!term || !signedIn.value) {
+	if (!term || !signedIn.value || semanticTerm.value) {
 		if (id === searchId) searching.value = false
 		return
 	}
@@ -225,7 +330,7 @@ watch([debouncedSearchTerm, userId, explicitFilter], async ([value]) => {
 			<UCommandPalette
 				v-model:search-term="searchTerm"
 				:groups="groups"
-				:loading="searching"
+				:loading="searching || semanticSearching"
 				:placeholder="t('commandPalette.placeholder')"
 				:close="true"
 				preserve-group-order
@@ -241,6 +346,17 @@ watch([debouncedSearchTerm, userId, explicitFilter], async ([value]) => {
 							@create-space="createSpace"
 							@save-view="saveView"
 						/>
+						<UTooltip v-if="signedIn" :text="t('settings.ai.embedding.label')">
+							<UButton
+								:icon="appConfig.ui.icons.sparkles"
+								:color="semanticEnabled ? 'primary' : 'neutral'"
+								:variant="semanticEnabled ? 'soft' : 'ghost'"
+								size="sm"
+								:aria-label="t('settings.ai.embedding.label')"
+								:aria-pressed="semanticEnabled"
+								@click="semanticEnabled = !semanticEnabled"
+							/>
+						</UTooltip>
 						<UButton
 							:icon="appConfig.ui.icons.close"
 							color="neutral"

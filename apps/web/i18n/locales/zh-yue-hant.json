@@ -52,7 +52,10 @@
 		"placeholder": "輸入命令或搜尋…",
 		"commands": "命令",
 		"notes": "筆記",
-		"navigate": "導覽"
+		"navigate": "導覽",
+		"semanticSearch": "語意搜尋",
+		"semanticResults": "語意搜尋結果",
+		"semanticSearching": "正在語意搜尋…"
 	},
 	"auth": {
 		"signIn": "登入",
