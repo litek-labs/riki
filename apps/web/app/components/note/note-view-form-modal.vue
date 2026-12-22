@@ -90,7 +90,7 @@ async function handleConfirm() {
 					<IconPicker v-model="icon" />
 					<UInput
 						v-model="name"
-						:placeholder="t('common.placeholder', { label: t('view.name') })"
+						:placeholder="t('common.placeholder', { label: t('common.name') })"
 						class="min-w-0 flex-1"
 						maxlength="64"
 						@keydown.enter="handleConfirm"

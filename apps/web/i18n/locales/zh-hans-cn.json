@@ -28,7 +28,19 @@
 		"lengthBetween": "{label}需为{min}至{max}位",
 		"actionFailed": "{action}失败",
 		"noData": "无数据",
-		"noMatch": "未找到匹配项"
+		"noMatch": "未找到匹配项",
+		"name": "名称",
+		"insert": "插入",
+		"retry": "重试",
+		"available": "可用",
+		"unavailable": "不可用",
+		"pending": "待处理",
+		"processing": "处理中",
+		"indexed": "已索引",
+		"failed": "失败",
+		"failures": "失败",
+		"clear": "清除",
+		"clearing": "正在清除…"
 	},
 	"header": {
 		"openAppMenu": "打开应用菜单",
@@ -75,18 +87,15 @@
 		"bulletList": "无序列表",
 		"orderedList": "有序列表",
 		"taskList": "任务列表",
-		"insert": "插入",
 		"blockquote": "引用",
 		"codeBlock": "代码块",
 		"divider": "分割线",
 		"send": "发送",
-		"save": "保存",
 		"attachImage": "添加图片",
 		"imageUrl": "图片地址",
 		"imageUrlPlaceholder": "粘贴图片链接…",
 		"imageAlt": "替代文本",
 		"imageAltPlaceholder": "描述图片…",
-		"insertImage": "插入",
 		"uploadImage": "上传图片",
 		"imageUploadHint": "上传到云端存储",
 		"imageUploadFailed": "无法上传图片",
@@ -176,7 +185,6 @@
 		"newDescription": "空间用来归类笔记的归属。",
 		"editTitle": "编辑空间",
 		"editDescription": "重命名这个空间。",
-		"name": "名称",
 		"deleteTitle": "删除空间",
 		"deleteDescription": "确定要删除这个空间吗？里面的笔记会移到未归类。"
 	},
@@ -201,7 +209,6 @@
 			"new": "新增 API 密钥",
 			"edit": "编辑 API 密钥",
 			"delete": "删除 API 密钥",
-			"name": "名称",
 			"key": "密钥",
 			"empty": "暂无 API 密钥",
 			"description": "API 密钥用于验证外部工具，使其可以访问该账号的数据",
@@ -239,6 +246,22 @@
 			"exportNotesDescription": "将所有笔记下载为 JSON 文件，包含已归档笔记和附件信息",
 			"exported": "笔记已导出",
 			"exporting": "正在导出…"
+		},
+		"ai": {
+			"label": "AI",
+			"embedding": {
+				"label": "语义搜索",
+				"configuration": "索引配置",
+				"loadFailed": "无法加载向量状态。",
+				"indexStatus": "索引状态",
+				"chunks": "分块",
+				"lastIndexed": "最后索引",
+				"neverIndexed": "尚未建立索引",
+				"failureCount": "{code} × {count}",
+				"clearIndex": "清除索引",
+				"cleared": "索引已清除",
+				"clearDescription": "删除此账号的索引分块和向量，笔记与配置保持不变。"
+			}
 		},
 		"preferences": {
 			"label": "偏好设置",
@@ -290,7 +313,6 @@
 	},
 	"view": {
 		"label": "视图",
-		"name": "名称",
 		"new": "新增视图",
 		"saveFilter": "将当前筛选保存为视图",
 		"saveFilterDescription": "为视图命名，当前筛选会一并保存。",

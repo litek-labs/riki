@@ -503,7 +503,7 @@ async function toggleTask(index: number) {
 		await noteStore.update(props.note.id, { content: result.content })
 	} catch (error) {
 		toast.add({
-			title: $t('common.actionFailed', { action: $t('note.save') }),
+			title: $t('common.actionFailed', { action: $t('common.save') }),
 			description: error instanceof Error ? error.message : undefined,
 			color: 'error',
 		})

@@ -86,6 +86,7 @@ export const iconsTheme = {
 	later: 'ph:clock',
 	note: 'ph:notebook',
 	settings: 'ph:gear-fine',
+	sparkles: 'ph:sparkle',
 	keyboard: 'ph:keyboard',
 	database: 'ph:database',
 	export: 'ph:export',

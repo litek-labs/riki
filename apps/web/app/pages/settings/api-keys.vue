@@ -160,7 +160,7 @@ function readName(action: string) {
 	if (trimmed) return trimmed
 	toast.add({
 		title: t('common.actionFailed', { action }),
-		description: t('common.required', { label: t('settings.apiKeys.name') }),
+		description: t('common.required', { label: t('common.name') }),
 		color: 'error',
 	})
 	return null
@@ -287,10 +287,10 @@ async function copyCreated() {
 		</template>
 		<DefineKeyForm>
 			<div class="flex flex-col gap-4">
-				<UFormField :label="$t('settings.apiKeys.name')">
+				<UFormField :label="$t('common.name')">
 					<UInput
 						v-model="form.name"
-						:placeholder="$t('common.placeholder', { label: $t('settings.apiKeys.name') })"
+						:placeholder="$t('common.placeholder', { label: $t('common.name') })"
 						class="w-full"
 					/>
 				</UFormField>

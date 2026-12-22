@@ -25,7 +25,7 @@ When a task touches a library below, consult its official documentation at the p
 - Modals only via `useOverlay` (`overlay.create(LazyXxxModal)` + `.open(props)`); dialog components expose a `close` emit. Never mount modal tags statically.
 - A dropdown item that opens a popover must call `event.preventDefault()` in `onSelect`; otherwise the menu closes, restores focus, and immediately dismisses the popover.
 - Should follow optimistic UI principles.
-- `/settings/ai` stays available to non-admin users: show embedding status read-only and hide only the clear-index control for them. Do not restore the removed admin middleware/helpers or an admin-only sidebar group for this page.
+- `/settings/ai` stays available to non-admin users: show embedding status read-only and hide only the clear-index control for them.
 
 ## Navigation
 

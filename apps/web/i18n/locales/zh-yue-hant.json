@@ -28,7 +28,19 @@
 		"lengthBetween": "{label}要{min}到{max}位",
 		"actionFailed": "{action}失敗",
 		"noData": "冇資料",
-		"noMatch": "搵唔到匹配項目"
+		"noMatch": "搵唔到匹配項目",
+		"name": "名稱",
+		"insert": "插入",
+		"retry": "再試",
+		"available": "可用",
+		"unavailable": "不可用",
+		"pending": "待處理",
+		"processing": "處理中",
+		"indexed": "已索引",
+		"failed": "失敗",
+		"failures": "失敗",
+		"clear": "清除",
+		"clearing": "正在清除…"
 	},
 	"header": {
 		"openAppMenu": "打開應用程式選單",
@@ -75,18 +87,15 @@
 		"bulletList": "無序清單",
 		"orderedList": "有序清單",
 		"taskList": "任務清單",
-		"insert": "插入",
 		"blockquote": "引用",
 		"codeBlock": "程式碼區塊",
 		"divider": "分隔線",
 		"send": "傳送",
-		"save": "儲存",
 		"attachImage": "加圖片",
 		"imageUrl": "圖片網址",
 		"imageUrlPlaceholder": "貼上圖片連結…",
 		"imageAlt": "替代文字",
 		"imageAltPlaceholder": "描述圖片…",
-		"insertImage": "插入",
 		"uploadImage": "上載圖片",
 		"imageUploadHint": "上載到雲端儲存",
 		"imageUploadFailed": "上載唔到圖片",
@@ -176,7 +185,6 @@
 		"newDescription": "空間用嚟歸納筆記嘅歸屬。",
 		"editTitle": "編輯空間",
 		"editDescription": "改呢個空間嘅名。",
-		"name": "名稱",
 		"deleteTitle": "刪除空間",
 		"deleteDescription": "確定要刪除呢個空間嗎？入面嘅筆記會移到未歸類。"
 	},
@@ -201,7 +209,6 @@
 			"new": "新增 API 金鑰",
 			"edit": "編輯 API 金鑰",
 			"delete": "刪除 API 金鑰",
-			"name": "名稱",
 			"key": "金鑰",
 			"empty": "未有 API 金鑰",
 			"description": "API 金鑰用嚟驗證外部工具，俾佢哋可以存取呢個帳號嘅資料",
@@ -239,6 +246,22 @@
 			"exportNotesDescription": "將所有筆記下載做 JSON 檔案，包含已封存筆記同附件資訊",
 			"exported": "筆記已匯出",
 			"exporting": "正在匯出…"
+		},
+		"ai": {
+			"label": "AI",
+			"embedding": {
+				"label": "語意搜尋",
+				"configuration": "索引設定",
+				"loadFailed": "載入唔到向量狀態。",
+				"indexStatus": "索引狀態",
+				"chunks": "分塊",
+				"lastIndexed": "最後索引",
+				"neverIndexed": "仲未建立索引",
+				"failureCount": "{code} × {count}",
+				"clearIndex": "清除索引",
+				"cleared": "索引已清除",
+				"clearDescription": "刪除呢個帳號嘅索引分塊同向量，筆記同設定保持不變。"
+			}
 		},
 		"preferences": {
 			"label": "偏好設定",
@@ -290,7 +313,6 @@
 	},
 	"view": {
 		"label": "檢視",
-		"name": "名稱",
 		"new": "新增檢視",
 		"saveFilter": "將目前篩選儲存為檢視",
 		"saveFilterDescription": "為檢視命名，目前篩選會一併儲存。",

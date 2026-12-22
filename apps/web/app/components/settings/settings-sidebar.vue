@@ -29,11 +29,11 @@ const items = computed<NavigationMenuItem[]>(() => [
 		icon: appConfig.ui.icons.database,
 		to: { name: 'settings-data' },
 	},
-	// {
-	// 	label: $t('settings.ai.label'),
-	// 	icon: appConfig.ui.icons.sparkles,
-	// 	to: { name: 'settings-ai' },
-	// },
+	{
+		label: $t('settings.ai.label'),
+		icon: appConfig.ui.icons.sparkles,
+		to: { name: 'settings-ai' },
+	},
 ])
 </script>
 

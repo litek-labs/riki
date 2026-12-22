@@ -176,7 +176,7 @@ defineExpose({ openAt, openAtSelection })
 						@keydown="handleKeyDown"
 					/>
 					<UButton
-						:label="t('note.insertImage')"
+						:label="t('common.insert')"
 						size="sm"
 						:disabled="!url.trim()"
 						@click="insertFromUrl"

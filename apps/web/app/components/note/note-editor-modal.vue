@@ -223,7 +223,7 @@ const suggestionItems = computed<EditorSuggestionMenuItem<typeof editorHandlers>
 		},
 	],
 	[
-		{ type: 'label', label: $t('note.insert') },
+		{ type: 'label', label: $t('common.insert') },
 		{ kind: 'blockquote', label: $t('note.blockquote'), icon: appConfig.ui.icons.quote },
 		{ kind: 'codeBlock', label: $t('note.codeBlock'), icon: appConfig.ui.icons.code },
 		{ kind: 'horizontalRule', label: $t('note.divider'), icon: appConfig.ui.icons.minus },
@@ -378,7 +378,7 @@ const submitLabel = computed(() => {
 	if (!props.note?.id) return publishing ? $t('note.publish') : $t('note.send')
 	return publishing && props.note.visibility !== noteVisibility.public
 		? $t('note.publish')
-		: $t('note.save')
+		: $t('common.save')
 })
 
 async function handleSend() {
