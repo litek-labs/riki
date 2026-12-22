@@ -6,7 +6,6 @@ definePageMeta({ middleware: 'guest' })
 useSeoMeta({ title: $t('auth.signIn') })
 
 const { t } = useI18n()
-const appConfig = useAppConfig()
 const authClient = useAuth()
 
 const emailSchema = z.email()
@@ -68,7 +67,7 @@ async function handleSignIn(data: Schema) {
 		:fields="fields"
 		:title="$t('auth.signInTitle')"
 		:description="$t('auth.signInDescription')"
-		:description-link-to="appConfig.routes.auth.signUp"
+		:description-link-to="{ name: 'auth-sign-up' }"
 		:description-link-label="$t('auth.signUp')"
 		:submit-label="$t('auth.signIn')"
 		:action="$t('auth.signIn')"

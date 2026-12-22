@@ -25,6 +25,9 @@ export default defineNuxtConfig({
 		'/settings/**': { appLayout: 'settings' },
 	},
 	ssr: true,
+	experimental: {
+		typedPages: true,
+	},
 	runtimeConfig: {
 		public: {
 			siteUrl: '',

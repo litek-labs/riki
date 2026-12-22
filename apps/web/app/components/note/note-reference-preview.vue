@@ -41,7 +41,7 @@ const preview = tv({
 		</div>
 		<NuxtLink
 			v-else
-			:to="`/note/${encodeURIComponent(data.id)}`"
+			:to="{ name: 'note-id', params: { id: data.id } }"
 			:class="preview.row()"
 			@click.stop
 		>

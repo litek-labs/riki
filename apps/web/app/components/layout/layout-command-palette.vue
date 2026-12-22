@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { ListNotesResponse, NoteListItem } from '#shared/types/note'
 import type { CommandPaletteGroup, CommandPaletteItem } from '@nuxt/ui'
+import type { RouteLocationRaw } from 'vue-router'
 import type { CommandPaletteScope } from '~/utils/command-palette'
 import { LazyNoteSpaceFormModal, LazyNoteViewFormModal } from '#components'
 import { noteStatus } from '#shared/types/note'
@@ -67,11 +68,7 @@ function onOpenChange(value: boolean) {
 	if (!value) close()
 }
 
-function navItem(
-	label: string,
-	icon: string,
-	to: string | { path: string; query: Record<string, string> },
-): CommandPaletteItem {
+function navItem(label: string, icon: string, to: RouteLocationRaw): CommandPaletteItem {
 	return {
 		label,
 		icon,
@@ -163,8 +160,8 @@ const groups = computed<CommandPaletteGroup[]>(() => {
 	}
 	if (noteGroup.value) rows.push(noteGroup.value)
 	const navigation: CommandPaletteItem[] = [
-		navItem(t('note.library'), appConfig.ui.icons.note, '/'),
-		navItem(t('note.inbox'), appConfig.ui.icons.inbox, '/inbox'),
+		navItem(t('note.library'), appConfig.ui.icons.note, { name: 'index' }),
+		navItem(t('note.inbox'), appConfig.ui.icons.inbox, { name: 'inbox' }),
 	]
 	rows.push({
 		id: 'navigate',
@@ -175,26 +172,14 @@ const groups = computed<CommandPaletteGroup[]>(() => {
 		id: 'settings',
 		label: t('settings.label'),
 		items: [
-			navItem(
-				t('settings.preferences.label'),
-				appConfig.ui.icons.settings,
-				appConfig.routes.settings.preferences,
-			),
-			navItem(
-				t('settings.shortcuts.label'),
-				appConfig.ui.icons.keyboard,
-				appConfig.routes.settings.shortcuts,
-			),
-			navItem(
-				t('settings.account.label'),
-				appConfig.ui.icons.user,
-				appConfig.routes.settings.account,
-			),
-			navItem(
-				t('settings.apiKeys.label'),
-				appConfig.ui.icons.key,
-				appConfig.routes.settings.apiKeys,
-			),
+			navItem(t('settings.preferences.label'), appConfig.ui.icons.settings, {
+				name: 'settings-preferences',
+			}),
+			navItem(t('settings.shortcuts.label'), appConfig.ui.icons.keyboard, {
+				name: 'settings-shortcuts',
+			}),
+			navItem(t('settings.account.label'), appConfig.ui.icons.user, { name: 'settings-account' }),
+			navItem(t('settings.apiKeys.label'), appConfig.ui.icons.key, { name: 'settings-api-keys' }),
 		],
 	})
 	return rows

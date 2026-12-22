@@ -69,7 +69,8 @@ watch(
 	(value) => {
 		selectedId.value = null
 		if (value === noteInbox.review) {
-			if (route.query.tab !== value) router.replace({ query: { ...route.query, tab: value } })
+			if (route.query.tab !== value)
+				router.replace({ name: 'inbox', query: { ...route.query, tab: value } })
 			if (reviewMounted.value) void refreshReview()
 			return
 		}
@@ -78,7 +79,7 @@ watch(
 		const query: LocationQueryRaw = { ...route.query }
 		if (value === noteInbox.unassigned) delete query.tab
 		else query.tab = value
-		router.replace({ query })
+		router.replace({ name: 'inbox', query })
 	},
 	{ immediate: true },
 )

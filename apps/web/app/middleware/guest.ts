@@ -5,5 +5,5 @@ export default defineNuxtRouteMiddleware(async () => {
 			headers: import.meta.server ? useRequestHeaders(['cookie']) : undefined,
 		},
 	})
-	if (data?.user) return navigateTo('/')
+	if (data?.user) return navigateTo({ name: 'index' })
 })

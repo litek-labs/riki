@@ -19,7 +19,7 @@ const state = computed(() => (tagStore.loaded && !tagId.value ? 'deleted' : 'act
 <template>
 	<NuxtLink
 		v-if="label && tagId"
-		:to="{ path: '/', query: { tag: tagId } }"
+		:to="{ name: 'index', query: { tag: tagId } }"
 		:class="tagChip()"
 		@click.stop
 	>

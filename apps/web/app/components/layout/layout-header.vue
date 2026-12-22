@@ -8,7 +8,7 @@ const dropdownItems = computed<DropdownMenuItem[][]>(() => [
 		{
 			label: $t('settings.label'),
 			icon: appConfig.ui.icons.settings,
-			to: appConfig.routes.settings.preferences,
+			to: { name: 'settings-preferences' },
 		},
 	],
 ])
@@ -42,8 +42,13 @@ async function handleWindowDrag(event: MouseEvent) {
 	>
 		<section class="flex h-full items-center gap-2">
 			<div class="flex items-center">
-				<UTooltip v-if="$route.path !== '/'" :text="$t('common.back')">
-					<UButton :icon="appConfig.ui.icons.arrowLeft" to="/" color="neutral" variant="ghost" />
+				<UTooltip v-if="$route.name !== 'index'" :text="$t('common.back')">
+					<UButton
+						:icon="appConfig.ui.icons.arrowLeft"
+						:to="{ name: 'index' }"
+						color="neutral"
+						variant="ghost"
+					/>
 				</UTooltip>
 				<LayoutDropdownMenu />
 			</div>

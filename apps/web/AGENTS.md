@@ -25,6 +25,13 @@ When a task touches a library below, consult its official documentation at the p
 - Modals only via `useOverlay` (`overlay.create(LazyXxxModal)` + `.open(props)`); dialog components expose a `close` emit. Never mount modal tags statically.
 - A dropdown item that opens a popover must call `event.preventDefault()` in `onSelect`; otherwise the menu closes, restores focus, and immediately dismisses the popover.
 - Should follow optimistic UI principles.
+- `/settings/ai` stays available to non-admin users: show embedding status read-only and hide only the clear-index control for them. Do not restore the removed admin middleware/helpers or an admin-only sidebar group for this page.
+
+## Navigation
+
+- `experimental.typedPages` is enabled. All internal navigation uses named-route objects, including `<NuxtLink>`, `ULink`/`UButton`/menu `to` props, `navigateTo`, `router.push`, and `router.replace`.
+- Pass route params explicitly (`{ name: 'note-id', params: { id } }`), and include the intended route name even for query-only updates (`{ name: 'index', query }`).
+- Never hardcode internal page paths in components or keep a route table in `app.config.ts`. Derive URLs with `router.resolve({ name: ... })`, and compare route state by name instead of path.
 
 ## Client state and sync
 
@@ -39,7 +46,7 @@ When a task touches a library below, consult its official documentation at the p
 - Filtering runs twice on purpose: a client computed applies the whole active filter (spaces, views, `noSpace`, tags, visibility, status) to loaded rows for instant offline feedback, and the server does the real query. List rows carry `tagIds`, so the client narrowing matches the server's. Selected views OR together, each view's own conditions stay AND, and nested views resolve to depth 3 on both ends. Every filter property supports `is` / `is not`; negative space and tag filters also match notes with no space or no such tag. Other people's rows never reach the persisted cache - they arrive only through the `visibility` filter and live in a memory-only list - so a fetched feed cannot resurface once the filter or identity changes.
 - A note list is a function of the viewer, the active filter, and the active sort, so a cursor is valid for one `(identity, filter, sort)` triple only. Reset the cursor whenever any of them changes. On an identity change, also clear the memory-only foreign list and purge foreign rows from the persisted one; a blank `userId` is an offline create and survives.
 - Library and Inbox are code constants, not `views` rows: always at the head of the pinned section, never renamed, reordered, unpinned or deleted. `sidebarKind` covers only what a `sidebar` row can point at, and the API rejects anything else.
-- The sidebar target is URL state: `/` carries mutually exclusive `space`/`tag`/`view` scope params and `/inbox` is its own path; any other query param is a filter param and must survive a target change.
+- The sidebar target is route state: `index` carries mutually exclusive `space`/`tag`/`view` query params and `inbox` is its own route; any other query param is a filter param and must survive a target change.
 - `sidebar` rows are the pinned section, and `position` is a dense `0..n-1` sequence shared by views, spaces and tags. Reorder and unpin both renumber through `server/utils/sidebar.ts`; a bare delete leaves a hole and corrupts the ordering.
 - The server must clamp a client `updatedAt` to server time. A user can set their device clock years ahead, which would otherwise pin a note in the future and make every later last-write-wins comparison lose.
 - No polling. A retry only earns its keep once something has actually failed, so the queue is driven by user writes and by the browser's `online` event. A write that fails while online keeps its badge until the next write, the next reconnect, or a click on the badge.
@@ -63,7 +70,7 @@ When a task touches a library below, consult its official documentation at the p
 - Comark's `post` plugin sets the link plan after the parent render, so a carded note's card is absent from the first SSR paint and its inline link is suppressed. Both first renders stay card-free; the parent re-renders after the child setup. For a non-suppressed hover preview, use `ClientOnly` with a plain `ProseA` fallback; never let a client-only popover be the only SSR representation of a link.
 - Never rely on a browser-only component for text SSR needs. Wrap it in `ClientOnly` with an equivalent fallback; the default slot replaces it after mount.
 - Hydration errors are usually a branch or `useId` order mismatch, not bad data. Check signed-in and signed-out SSR HTML; the same session branch and note count must produce the same component order. `console.log` reports the first divergent node.
-- Verify with `pnpm --filter @riki/web typecheck`, `pnpm lint`, and `oxfmt` on changed files. Smoke-test signed-in `/` and `/inbox` and signed-out `/` over HTTP. Browser hydration warnings require a browser; never claim them fixed from SSR HTML alone.
+- Verify with `pnpm --filter @riki/web typecheck`. Smoke-test signed-in `/` and `/inbox` and signed-out `/` over HTTP. Browser hydration warnings require a browser; never claim them fixed from SSR HTML alone.
 
 ## Loading states
 
@@ -103,14 +110,17 @@ When a task touches a library below, consult its official documentation at the p
 ## Server and shared
 
 - `shared/` must stay context-free: no Vue, Nitro, `#server` or server-only runtime imports. Drizzle-derived types are allowed; keep schema values and DB code in `server/`. Enums are const objects plus `keyof typeof`; drizzle enum columns consume pre-exported Values tuples.
-- Every handler starts with `const user = await requireUser(event)` (`server/utils/session.ts` → 401). Scope all queries by `userId`; missing and not-owned both return 404 so existence never leaks.
-- `GET /api/notes` is the one anonymous-tolerant handler, because the home timeline doubles as the public feed for signed-out visitors. It resolves the viewer with `getSessionUser` (null, not 401): signed-in users get only their own notes, unless a `visibility` filter widens the set to other people's non-private notes; signed-out visitors only public ones.
-- Validate with `readBodyZod` / `readQueryZod` (`server/utils/validation.ts`, explicit 400). Resolve tag names with `resolveTagIdsForNames` (`server/utils/note-tags.ts`). No silent failures, no inline glue duplication.
+- Server-only architecture and constraints live in `server/AGENTS.md`; keep this file high-level.
+- Never re-expose a Better Auth endpoint that the client can already call as a server API route. Call it through `useAuth()`; a server route is only for server-only inputs.
+- Request auth uses `requireAuth` / `requireUser` from `server/utils/session.ts`: API-key-capable routes use `requireAuth`, session-only routes use `requireUser`. Scope every user-owned query by `userId`; missing and not-owned both return 404 so existence never leaks.
+- `GET /api/notes` and `GET /api/notes/:id/preview` use `getOptionalUser` for signed-out access; `GET /api/users/:username` is public. Do not make other API routes anonymous accidentally.
+- There is no global admin middleware or admin sidebar group; server authorization stays explicit per route and API-key permission. UI admin controls do not authorize requests.
+- Validate bodies and queries with `readValidatedBody` / `getValidatedQuery` and Zod schemas from `#shared/types/*` or `server/utils/request-schemas.ts`; never silently coerce invalid input. Resolve tag names with `resolveTagIdsForNames` in `server/utils/notes/note-tags.ts`. No silent failures or inline glue duplication.
 - Nuxt types `$fetch` / `useFetch` responses from server routes; do not add a shared type that only restates an endpoint response, and do not pass a redundant response generic to a literal route (it opts out of inference). A shared type earns its keep only as client state, persistence, or a transformation, or where a dynamic path or generic wrapper defeats inference.
 - Request bodies, queries and headers are inferred only when `experimental.routeTypedFetch` is enabled and the handler declares its contract; this app does not enable it, so server-side validation stays authoritative and the client must not hand-maintain a second request type.
 - Do not add a client compatibility layer for something the server already normalizes. Consume the server's canonical result; a client fallback is only for offline or local-first state the server cannot see.
 - No `db.transaction` on libsql - one `db.batch([...])` per atomic multi-statement write. Order statements defensively (e.g. delete links before notes) instead of relying on FK pragmas.
-- REST: POST returns 201 + `Location` + row; PATCH returns the updated row; DELETE returns `{ id }`. A deleted note is archived via `PATCH { status: 'archived' }`; `DELETE` stays a hard delete.
+- Preserve per-route response contracts from `server/AGENTS.md`: creates for notes/spaces/views/attachments return 201 (notes/spaces/views set `Location`), PATCH returns the winning row, and DELETE returns `{ id }`. A deleted note is archived via `PATCH { status: 'archived' }`; `DELETE` stays a hard delete.
 - Every endpoint must fit that contract. An endpoint that exists only to serve one client's internal transport is not an API - build that client on the documented routes instead. `POST /api/notes` accepts an optional client-minted `id`, which is what makes a create retryable, and `PATCH /api/notes/:id` takes an optional `updatedAt` for last-write-wins.
 
 ## Attachments

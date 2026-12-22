@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import type { AccordionItem } from '@nuxt/ui'
-import { noteVisibility } from '#shared/types/note'
 import type { ListNotesResponse, NoteListItem } from '#shared/types/note'
 import type { UserProfile } from '#shared/types/user'
+import type { AccordionItem } from '@nuxt/ui'
+import { noteVisibility } from '#shared/types/note'
 
 useSeoMeta({ title: $t('profile.label') })
 
@@ -85,7 +85,10 @@ function handleSaved(next: string) {
 		void load()
 		return
 	}
-	void navigateTo(`/user/${next.toLowerCase()}`, { replace: true })
+	void navigateTo(
+		{ name: 'user-username', params: { username: next.toLowerCase() } },
+		{ replace: true },
+	)
 }
 
 watch(openNotes, (open) => {

@@ -19,11 +19,11 @@ withDefaults(
 <template>
 	<USidebar rail v-model:open="sidebarOpen" :collapsible="collapsible" :ui="ui">
 		<template #header v-if="!isTauri">
-			<div v-if="$route.path.startsWith('/settings')" class="flex w-full items-center gap-1">
+			<div v-if="$route.name?.startsWith('settings-')" class="flex w-full items-center gap-1">
 				<UButton
 					:label="$t('common.back')"
 					:icon="appConfig.ui.icons.arrowLeft"
-					to="/"
+					:to="{ name: 'index' }"
 					color="neutral"
 					variant="ghost"
 					class="min-w-0 px-2"

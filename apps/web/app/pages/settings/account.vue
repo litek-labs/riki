@@ -127,7 +127,7 @@ async function deleteAccount() {
 			})
 			return false
 		}
-		await navigateTo(appConfig.routes.auth.signIn)
+		await navigateTo({ name: 'auth-sign-in' })
 	} finally {
 		saving.value = false
 	}

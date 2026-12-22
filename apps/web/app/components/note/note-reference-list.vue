@@ -39,7 +39,7 @@ const list = tv({
 		<NuxtLink
 			v-for="row in rows"
 			:key="`${row.direction}:${row.note.id}`"
-			:to="`/note/${encodeURIComponent(row.note.id)}`"
+			:to="{ name: 'note-id', params: { id: row.note.id } }"
 			:class="list.row()"
 			:aria-label="`${$t(row.direction === 'outgoing' ? 'note.references' : 'note.referencedBy')}: ${row.note.excerpt || $t('note.outboxUntitled')}`"
 		>

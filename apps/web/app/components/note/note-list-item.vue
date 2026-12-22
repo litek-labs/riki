@@ -40,6 +40,8 @@ const props = defineProps<{
 	detail?: boolean
 }>()
 
+const router = useRouter()
+
 const emit = defineEmits<{
 	select: [note: NoteViewItem]
 }>()
@@ -172,7 +174,8 @@ async function attempt(action: string, run: () => Promise<unknown>) {
 }
 
 async function copyLink() {
-	const url = new URL(`/note/${encodeURIComponent(props.note.id)}`, window.location.origin).href
+	const { href } = router.resolve({ name: 'note-id', params: { id: props.note.id } })
+	const url = new URL(href, window.location.origin).href
 	try {
 		await copy(url)
 		toast.add({ title: $t('common.copied'), color: 'success' })

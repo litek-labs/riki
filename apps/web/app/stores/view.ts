@@ -1,14 +1,14 @@
-import { skipHydrate } from 'pinia'
-import { localKeys } from '~/utils/local-cache'
-import { noteSort as noteSortValues } from '#shared/types/note'
-import type { NoteSort } from '#shared/types/note'
-import { sidebarKind } from '#shared/types/view'
-import type { SidebarEntry, SidebarKind, SidebarTarget, View, ViewFilter } from '#shared/types/view'
 import type { EntityIcon } from '#shared/types/icon'
+import type { NoteSort } from '#shared/types/note'
 import type { SpaceListItem } from '#shared/types/space'
 import type { TagListItem } from '#shared/types/tag'
-import { noteColumnModes } from '~/utils/note-columns'
+import type { SidebarEntry, SidebarKind, SidebarTarget, View, ViewFilter } from '#shared/types/view'
 import type { NoteColumnMode } from '~/utils/note-columns'
+import { skipHydrate } from 'pinia'
+import { noteSort as noteSortValues } from '#shared/types/note'
+import { sidebarKind } from '#shared/types/view'
+import { localKeys } from '~/utils/local-cache'
+import { noteColumnModes } from '~/utils/note-columns'
 
 export type PinnedTarget =
 	| { entry: SidebarEntry; kind: 'view'; id: string; label: string; view: View }
@@ -46,7 +46,7 @@ export const useViewStore = defineStore('view', () => {
 	const tagStore = useTagStore()
 
 	const target = computed<SidebarTarget>(() => {
-		if (route.path === '/inbox') return { kind: 'inbox', id: 'inbox' }
+		if (route.name === 'inbox') return { kind: 'inbox', id: 'inbox' }
 		const query = route.query
 		if (typeof query.view === 'string' && query.view) {
 			return { kind: sidebarKind.view, id: query.view }
@@ -127,7 +127,7 @@ export const useViewStore = defineStore('view', () => {
 		delete query.view
 		delete query.space
 		delete query.tag
-		void router.replace({ path: '/', query })
+		void router.replace({ name: 'index', query })
 	}
 
 	watch(

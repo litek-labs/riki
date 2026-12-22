@@ -1,10 +1,9 @@
+import type { GlobalShortcutId } from '~/utils/shortcuts'
 import { openCommandPalette } from '~/utils/command-palette'
 import { openEditor } from '~/utils/open-editor'
 import { globalShortcutActions } from '~/utils/shortcuts'
-import type { GlobalShortcutId } from '~/utils/shortcuts'
 
 export function useGlobalShortcuts() {
-	const appConfig = useAppConfig()
 	const viewStore = useViewStore()
 	const shortcutStore = useShortcutStore()
 	const session = useAuthSession()
@@ -21,7 +20,7 @@ export function useGlobalShortcuts() {
 		commandPalette: openCommandPalette,
 		preferences: () => {
 			if (hasOpenOverlay()) return
-			void navigateTo(appConfig.routes.settings.preferences)
+			void navigateTo({ name: 'settings-preferences' })
 		},
 		newNote: () => {
 			if (!session.value.data?.user || hasOpenOverlay()) return
@@ -29,11 +28,11 @@ export function useGlobalShortcuts() {
 		},
 		inbox: () => {
 			if (hasOpenOverlay()) return
-			void navigateTo('/inbox')
+			void navigateTo({ name: 'inbox' })
 		},
 		library: () => {
 			if (hasOpenOverlay()) return
-			void navigateTo('/')
+			void navigateTo({ name: 'index' })
 		},
 	}
 

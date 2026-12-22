@@ -1,5 +1,6 @@
 <script setup lang="ts" generic="T extends Record<string, unknown>">
 import type { AuthFormField, ButtonProps, FormSubmitEvent } from '@nuxt/ui'
+import type { RouteLocationRaw } from 'vue-router'
 import type { ZodType } from 'zod'
 
 const props = defineProps<{
@@ -7,7 +8,7 @@ const props = defineProps<{
 	fields: AuthFormField[]
 	title: string
 	description: string
-	descriptionLinkTo: string
+	descriptionLinkTo: RouteLocationRaw
 	descriptionLinkLabel: string
 	submitLabel: string
 	/** Action name shown in the failure toast, e.g. "Sign in" */
@@ -73,7 +74,7 @@ async function onSubmit(event: FormSubmitEvent<T>) {
 			await navigateTo(url, { external: true })
 			return
 		}
-		await navigateTo('/')
+		await navigateTo({ name: 'index' })
 	} finally {
 		loading.value = false
 	}

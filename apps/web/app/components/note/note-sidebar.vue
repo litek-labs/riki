@@ -63,7 +63,7 @@ const targetActions = computed<ContextMenuItem[][]>(() =>
 const route = useRoute()
 
 function isActive(kind: SidebarTarget['kind'], id: string) {
-	if (route.path !== '/' && route.path !== '/inbox') return false
+	if (route.name !== 'index' && route.name !== 'inbox') return false
 	return target.value?.kind === kind && target.value.id === id
 }
 
@@ -218,7 +218,7 @@ const builtinItems = computed<NavigationMenuItem[]>(() => [
 		active: isActive('library', 'library'),
 		'data-item-kind': 'library',
 		'data-item-id': 'library',
-		to: '/',
+		to: { name: 'index' },
 	},
 	{
 		label: t('note.inbox'),
@@ -226,7 +226,7 @@ const builtinItems = computed<NavigationMenuItem[]>(() => [
 		active: isActive('inbox', 'inbox'),
 		'data-item-kind': 'inbox',
 		'data-item-id': 'inbox',
-		to: '/inbox',
+		to: { name: 'inbox' },
 	},
 ])
 
@@ -243,7 +243,7 @@ const pinnedItems = computed<NavigationMenuItem[]>(() =>
 		slot: `pin-${entry.entry.id}`,
 		'data-item-kind': entry.kind,
 		'data-item-id': entry.id,
-		to: { path: '/', query: { [entry.kind]: entry.id } },
+		to: { name: 'index', query: { [entry.kind]: entry.id } },
 	})),
 )
 
@@ -265,7 +265,7 @@ const items = computed<NavigationMenuItem[][]>(() => {
 			slot: `view-${view.id}`,
 			'data-item-kind': sidebarKind.view,
 			'data-item-id': view.id,
-			to: { path: '/', query: { view: view.id } },
+			to: { name: 'index', query: { view: view.id } },
 		})),
 	])
 
@@ -278,7 +278,7 @@ const items = computed<NavigationMenuItem[][]>(() => {
 			slot: `space-${space.id}`,
 			'data-item-kind': sidebarKind.space,
 			'data-item-id': space.id,
-			to: { path: '/', query: { space: space.id } },
+			to: { name: 'index', query: { space: space.id } },
 		})),
 	])
 
@@ -292,7 +292,7 @@ const items = computed<NavigationMenuItem[][]>(() => {
 				slot: `tag-${tag.id}`,
 				'data-item-kind': sidebarKind.tag,
 				'data-item-id': tag.id,
-				to: { path: '/', query: { tag: tag.id } },
+				to: { name: 'index', query: { tag: tag.id } },
 			})),
 		])
 	}

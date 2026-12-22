@@ -24,7 +24,7 @@ async function handleSignOut() {
 		})
 		return
 	}
-	await navigateTo(appConfig.routes.auth.signIn)
+	await navigateTo({ name: 'auth-sign-in' })
 }
 
 function openOutbox() {
@@ -43,14 +43,17 @@ const baseItems = computed<DropdownMenuItem[]>(() => [
 				{
 					label: t('profile.label'),
 					icon: appConfig.ui.icons.user,
-					to: `/user/${user.value.username}`,
+					to: {
+						name: 'user-username' as const,
+						params: { username: user.value.username },
+					},
 				},
 			]
 		: []),
 	{
 		label: t('settings.label'),
 		icon: appConfig.ui.icons.settings,
-		to: appConfig.routes.settings.preferences,
+		to: { name: 'settings-preferences' },
 	},
 ])
 
@@ -61,7 +64,7 @@ const dropdownMenuItems = computed<DropdownMenuItem[][]>(() => {
 				{
 					label: t('auth.signIn'),
 					icon: appConfig.ui.icons.signIn,
-					to: appConfig.routes.auth.signIn,
+					to: { name: 'auth-sign-in' },
 				},
 			],
 			baseItems.value,

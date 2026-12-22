@@ -15,13 +15,13 @@ defineProps<{
 	>
 		<div class="flex min-w-0 items-center gap-1">
 			<template v-if="!sidebarOpen">
-				<UTooltip v-if="$route.path.startsWith('/settings')" :text="$t('common.back')">
+				<UTooltip v-if="$route.name?.startsWith('settings-')" :text="$t('common.back')">
 					<UButton
 						:icon="appConfig.ui.icons.arrowLeft"
 						color="neutral"
 						variant="ghost"
 						:aria-label="$t('common.back')"
-						to="/"
+						:to="{ name: 'index' }"
 					/>
 				</UTooltip>
 				<LayoutSidebarControls />
