@@ -1,4 +1,4 @@
-import type { EmbeddingTask } from '#server/types/embeddings'
+import type { EmbeddingTask, EmbeddingTaskOutcome } from '#server/types/embeddings'
 import { and, asc, eq, gt, inArray, isNull, lt, lte, or, sql } from 'drizzle-orm'
 import { EmbeddingProviderError } from './embedding-provider'
 import { noteEmbeddingState } from '#server/db/schemas'
@@ -112,14 +112,17 @@ export async function renewIndexTaskLease(task: EmbeddingTask): Promise<void> {
 	if (!renewed.length) throw new EmbeddingTaskLeaseLostError()
 }
 
-export async function releaseIndexTask(task: EmbeddingTask, error: unknown): Promise<void> {
+export async function releaseIndexTask(
+	task: EmbeddingTask,
+	error: unknown,
+): Promise<EmbeddingTaskOutcome> {
 	const claimToken = task.claimToken
-	if (!claimToken || error instanceof EmbeddingTaskLeaseLostError) return
+	if (!claimToken || error instanceof EmbeddingTaskLeaseLostError) return 'skipped'
 	const now = new Date()
 	const attempts = task.attempts + 1
 	const retryable =
 		error instanceof EmbeddingProviderError && error.retryable && attempts < MAX_ATTEMPTS
-	await db
+	const released = await db
 		.update(noteEmbeddingState)
 		.set({
 			status: retryable ? embeddingState.pending : embeddingState.failed,
@@ -131,4 +134,7 @@ export async function releaseIndexTask(task: EmbeddingTask, error: unknown): Pro
 			updatedAt: now,
 		})
 		.where(processingClaimCondition(task.noteId, claimToken))
+		.returning({ noteId: noteEmbeddingState.noteId })
+	if (!released.length) return 'skipped'
+	return retryable ? 'retrying' : 'failed'
 }

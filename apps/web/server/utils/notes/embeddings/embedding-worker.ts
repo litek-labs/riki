@@ -1,11 +1,41 @@
+import type { EmbeddingTaskOutcome } from '#server/types/embeddings'
 import { processIndexTask } from './embedding-index-task'
 import { getEmbeddingProvider } from './embedding-provider'
 import { claimIndexTasks, nextIndexTaskRetryDelay, RETRY_BASE_MS } from './embedding-worker-queue'
 
+export interface IndexTaskOutcomeEvent {
+	userId: string
+	outcome: EmbeddingTaskOutcome
+}
+
+const outcomeListeners = new Set<(event: IndexTaskOutcomeEvent) => void>()
+const idleWaiters = new Set<(result: { failed: boolean }) => void>()
 let running = false
 let rerun = false
 let stopped = false
+let workerFailed = false
 let retryTimer: ReturnType<typeof setTimeout> | null = null
+
+export function onIndexTaskOutcome(listener: (event: IndexTaskOutcomeEvent) => void): () => void {
+	outcomeListeners.add(listener)
+	return () => {
+		outcomeListeners.delete(listener)
+	}
+}
+
+export function waitForIndexWorkerIdle(): Promise<{ failed: boolean }> {
+	if (!running) return Promise.resolve({ failed: workerFailed })
+	return new Promise((resolve) => {
+		idleWaiters.add(resolve)
+	})
+}
+
+function settleIdleWaiters(): void {
+	const failed = workerFailed
+	workerFailed = false
+	for (const resolve of idleWaiters) resolve({ failed })
+	idleWaiters.clear()
+}
 
 function scheduleWorkerRetry(delayMs: number): void {
 	if (stopped) return
@@ -42,12 +72,13 @@ export function kickIndexWorker(): void {
 		if (!stopped && rerun) {
 			rerun = false
 			kickIndexWorker()
+			return
 		}
+		settleIdleWaiters()
 	})
 }
 
 async function runIndexWorker(): Promise<void> {
-	let failed = false
 	try {
 		for (;;) {
 			if (stopped) break
@@ -55,14 +86,19 @@ async function runIndexWorker(): Promise<void> {
 			if (!provider) break
 			const claimed = await claimIndexTasks()
 			if (!claimed.length) break
-			for (const task of claimed) await processIndexTask(task, provider)
+			for (const task of claimed) {
+				const outcome = await processIndexTask(task, provider)
+				for (const listener of outcomeListeners) {
+					listener({ userId: task.userId, outcome })
+				}
+			}
 		}
 	} catch {
-		failed = true
+		workerFailed = true
 	} finally {
 		if (!stopped) {
 			let delay: number | null = null
-			let retryFailed = failed
+			let retryFailed = workerFailed
 			if (getEmbeddingProvider()) {
 				try {
 					delay = await nextIndexTaskRetryDelay()
@@ -72,6 +108,7 @@ async function runIndexWorker(): Promise<void> {
 			}
 			if (delay !== null) scheduleWorkerRetry(delay)
 			else if (retryFailed) scheduleWorkerRetry(RETRY_BASE_MS)
+			if (retryFailed) workerFailed = true
 		}
 	}
 }

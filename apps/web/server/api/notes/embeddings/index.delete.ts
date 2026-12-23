@@ -7,7 +7,7 @@ defineRouteMeta({
 		security: [{ apiKey: [] }, { cookieAuth: [] }],
 		tags: ['Notes'],
 		description:
-			'Deletes the caller’s whole note index: chunks, vectors and task records. Notes and runtime config are untouched. Idempotent.',
+			'Deletes the caller’s whole note index: chunks, vectors and task records. Notes and runtime config are untouched. Idempotent. Returns 409 while a rebuild or another deletion is active.',
 		responses: {
 			200: {
 				description: 'The index was deleted.',
@@ -19,6 +19,10 @@ defineRouteMeta({
 			},
 			401: {
 				description: 'Sign-in is required.',
+				content: { 'application/json': { schema: { $ref: '#/components/schemas/Error' } } },
+			},
+			409: {
+				description: 'Index maintenance is in progress.',
 				content: { 'application/json': { schema: { $ref: '#/components/schemas/Error' } } },
 			},
 		},

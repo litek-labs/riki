@@ -1,4 +1,4 @@
-import type { EmbeddingProvider, EmbeddingTask } from '#server/types/embeddings'
+import type { EmbeddingProvider, EmbeddingTask, EmbeddingTaskOutcome } from '#server/types/embeddings'
 import { and, eq, sql } from 'drizzle-orm'
 import { CHUNKER_VERSION, chunkNoteBlocks } from './embedding-chunk'
 import {
@@ -17,10 +17,10 @@ import { embeddingState } from '#shared/types/embedding'
 export async function processIndexTask(
 	task: EmbeddingTask,
 	provider: EmbeddingProvider,
-): Promise<void> {
+): Promise<EmbeddingTaskOutcome> {
 	try {
 		const claimToken = task.claimToken
-		if (!claimToken) return
+		if (!claimToken) return 'skipped'
 		const owned = and(
 			eq(noteEmbeddingState.noteId, task.noteId),
 			eq(noteEmbeddingState.userId, task.userId),
@@ -38,8 +38,11 @@ export async function processIndexTask(
 				.from(notes)
 				.where(eq(notes.id, task.noteId))
 				.limit(1)
-			if (!otherNote) await db.batch(noteClaimRemovalStatements(task.noteId, claimToken))
-			return
+			if (!otherNote) {
+				await db.batch(noteClaimRemovalStatements(task.noteId, claimToken))
+				return 'removed'
+			}
+			return 'skipped'
 		}
 
 		const blocks = normalizeNoteMarkdown(note.content)
@@ -60,7 +63,7 @@ export async function processIndexTask(
 					updatedAt: now,
 				})
 				.where(owned)
-			return
+			return 'pending'
 		}
 
 		const sameModel = task.model === provider.model
@@ -85,7 +88,7 @@ export async function processIndexTask(
 					updatedAt: now,
 				})
 				.where(and(owned, eq(noteEmbeddingState.contentHash, hash)))
-			return
+			return 'indexed'
 		}
 
 		const chunks = chunkNoteBlocks(blocks, provider.maxInputTokens)
@@ -148,7 +151,8 @@ export async function processIndexTask(
 		)
 		const [first, ...rest] = statements
 		await db.batch([first!, ...rest])
+		return 'indexed'
 	} catch (error) {
-		await releaseIndexTask(task, error)
+		return await releaseIndexTask(task, error)
 	}
 }

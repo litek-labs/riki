@@ -17,3 +17,11 @@ export interface EmbeddingProvider {
 }
 
 export type EmbeddingTask = typeof noteEmbeddingState.$inferSelect
+
+export type EmbeddingTaskOutcome =
+	| 'indexed'
+	| 'pending'
+	| 'retrying'
+	| 'failed'
+	| 'removed'
+	| 'skipped'

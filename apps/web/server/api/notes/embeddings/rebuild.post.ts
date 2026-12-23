@@ -10,16 +10,14 @@ defineRouteMeta({
 		security: [{ apiKey: [] }, { cookieAuth: [] }],
 		tags: ['Notes'],
 		description:
-			'Queues the caller’s non-archived notes for embedding by id cursor. Repairs missing or outdated indexes by default; pass force=true to re-embed every note. Archived notes are skipped and no note content is returned.',
+			'Starts an asynchronous rebuild of the caller’s non-archived notes. Repairs missing or outdated indexes by default; pass force=true to re-embed every note. Returns the active job if one is already running. Poll with GET /api/notes/embeddings/rebuild for progress. No note content is returned.',
 		requestBody: {
-			required: true,
+			required: false,
 			content: {
 				'application/json': {
 					schema: {
 						type: 'object',
 						properties: {
-							cursor: { type: ['string', 'null'] },
-							limit: { type: 'integer', minimum: 1, maximum: 50, default: 50 },
 							force: { type: 'boolean', default: false },
 						},
 					},
@@ -28,27 +26,10 @@ defineRouteMeta({
 		},
 		responses: {
 			200: {
-				description: 'A page of notes was queued against the current provider target.',
+				description: 'The active rebuild job.',
 				content: {
 					'application/json': {
-						schema: {
-							type: 'object',
-							required: ['queued', 'nextCursor', 'done', 'target'],
-							properties: {
-								queued: { type: 'integer', minimum: 0 },
-								nextCursor: { type: ['string', 'null'] },
-								done: { type: 'boolean' },
-								target: {
-									type: 'object',
-									required: ['model', 'dimensions', 'chunkerVersion'],
-									properties: {
-										model: { type: 'string' },
-										dimensions: { type: ['integer', 'null'] },
-										chunkerVersion: { type: 'string' },
-									},
-								},
-							},
-						},
+						schema: { $ref: '#/components/schemas/EmbeddingRebuildJob' },
 					},
 				},
 			},
@@ -61,7 +42,7 @@ defineRouteMeta({
 				content: { 'application/json': { schema: { $ref: '#/components/schemas/Error' } } },
 			},
 			409: {
-				description: 'Embedding is not configured.',
+				description: 'Embedding is not configured or index maintenance is in progress.',
 				content: { 'application/json': { schema: { $ref: '#/components/schemas/Error' } } },
 			},
 		},
