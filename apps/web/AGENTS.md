@@ -25,7 +25,7 @@ When a task touches a library below, consult its official documentation at the p
 - Modals only via `useOverlay` (`overlay.create(LazyXxxModal)` + `.open(props)`); dialog components expose a `close` emit. Never mount modal tags statically.
 - A dropdown item that opens a popover must call `event.preventDefault()` in `onSelect`; otherwise the menu closes, restores focus, and immediately dismisses the popover.
 - Should follow optimistic UI principles.
-- `/settings/ai` stays available to non-admin users: show embedding status read-only and hide only the clear-index control for them.
+- `/settings/ai` stays available to non-admin users: show embedding status read-only and hide the index mutation controls (clear and rebuild) for them.
 
 ## Navigation
 
@@ -111,6 +111,7 @@ When a task touches a library below, consult its official documentation at the p
 
 - `shared/` must stay context-free: no Vue, Nitro, `#server` or server-only runtime imports. Drizzle-derived types are allowed; keep schema values and DB code in `server/`. Enums are const objects plus `keyof typeof`; drizzle enum columns consume pre-exported Values tuples.
 - Server-only architecture and constraints live in `server/AGENTS.md`; keep this file high-level.
+- Nitro Tasks are enabled (`nitro.experimental.tasks`): background maintenance lives under `server/tasks/**` and is triggered with auto-imported `runTask`. Consult `https://nitro.build/guide/tasks` before changing task wiring, and follow the process-local task/job constraints in `server/AGENTS.md`.
 - Never re-expose a Better Auth endpoint that the client can already call as a server API route. Call it through `useAuth()`; a server route is only for server-only inputs.
 - Request auth uses `requireAuth` / `requireUser` from `server/utils/session.ts`: API-key-capable routes use `requireAuth`, session-only routes use `requireUser`. Scope every user-owned query by `userId`; missing and not-owned both return 404 so existence never leaks.
 - `GET /api/notes` and `GET /api/notes/:id/preview` use `getOptionalUser` for signed-out access; `GET /api/users/:username` is public. Do not make other API routes anonymous accidentally.
