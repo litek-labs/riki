@@ -3,6 +3,8 @@ import { and, desc, eq, like } from 'drizzle-orm'
 import { CHUNKER_VERSION } from './embedding-chunk'
 import { blobToFloat32 } from './embedding-index-store'
 import { getEmbeddingProvider } from './embedding-provider'
+import { isVectorizeVectorStore, vectorizeIndexNoteIds } from './embedding-vectorize'
+import type { EmbeddingProvider } from '#server/types/embeddings'
 import { noteChunks, noteEmbeddingState, notes, user } from '#server/db/schemas'
 import { db } from '#server/utils/db'
 import { embeddingState } from '#shared/types/embedding'
@@ -43,6 +45,68 @@ function keywordPattern(query: string): string {
 	return `%${query.replace(/[%_]/g, '')}%`
 }
 
+async function scanSemanticNoteIds(
+	options: HybridSearchOptions,
+	provider: EmbeddingProvider,
+	queryVector: number[],
+): Promise<string[]> {
+	const vectorRows = await db
+		.select({
+			noteId: noteChunks.noteId,
+			embedding: noteChunks.embedding,
+		})
+		.from(noteChunks)
+		.innerJoin(
+			noteEmbeddingState,
+			and(
+				eq(noteEmbeddingState.noteId, noteChunks.noteId),
+				eq(noteEmbeddingState.activeGeneration, noteChunks.generation),
+			),
+		)
+		.innerJoin(notes, eq(notes.id, noteChunks.noteId))
+		.innerJoin(user, eq(user.id, notes.userId))
+		.where(
+			and(
+				options.filter,
+				eq(notes.userId, options.userId),
+				eq(noteEmbeddingState.userId, options.userId),
+				eq(noteEmbeddingState.status, embeddingState.indexed),
+				eq(noteEmbeddingState.model, provider.model),
+				eq(noteEmbeddingState.chunkerVersion, CHUNKER_VERSION),
+				eq(noteEmbeddingState.dimensions, queryVector.length),
+			),
+		)
+
+	const noteScores = new Map<string, number>()
+	for (const row of vectorRows) {
+		const score = cosineSimilarity(queryVector, blobToFloat32(row.embedding))
+		const current = noteScores.get(row.noteId)
+		if (current === undefined || score > current) noteScores.set(row.noteId, score)
+	}
+
+	return [...noteScores.entries()]
+		.sort((left, right) => right[1] - left[1] || left[0].localeCompare(right[0]))
+		.slice(0, SEMANTIC_NOTE_CANDIDATES)
+		.map(([id]) => id)
+}
+
+async function semanticNoteIds(
+	options: HybridSearchOptions,
+	provider: EmbeddingProvider,
+	queryVector: number[],
+): Promise<string[]> {
+	if (isVectorizeVectorStore()) {
+		const indexed = await vectorizeIndexNoteIds({
+			userId: options.userId,
+			model: provider.model,
+			queryVector,
+			filter: options.filter,
+		})
+		if (indexed !== null) return [...new Set(indexed)].slice(0, SEMANTIC_NOTE_CANDIDATES)
+	}
+	return await scanSemanticNoteIds(options, provider, queryVector)
+}
+
 export async function hybridSearchNoteIds(
 	options: HybridSearchOptions,
 ): Promise<HybridSearchResult | null> {
@@ -56,7 +120,7 @@ export async function hybridSearchNoteIds(
 		return null
 	}
 
-	const [keywordRows, vectorRows] = await Promise.all([
+	const [keywordRows, semanticIds] = await Promise.all([
 		db
 			.select({ id: notes.id })
 			.from(notes)
@@ -64,45 +128,8 @@ export async function hybridSearchNoteIds(
 			.where(and(options.filter, like(notes.content, keywordPattern(options.query))))
 			.orderBy(desc(notes.updatedAt), desc(notes.id))
 			.limit(KEYWORD_CANDIDATES),
-		db
-			.select({
-				noteId: noteChunks.noteId,
-				embedding: noteChunks.embedding,
-			})
-			.from(noteChunks)
-			.innerJoin(
-				noteEmbeddingState,
-				and(
-					eq(noteEmbeddingState.noteId, noteChunks.noteId),
-					eq(noteEmbeddingState.activeGeneration, noteChunks.generation),
-				),
-			)
-			.innerJoin(notes, eq(notes.id, noteChunks.noteId))
-			.innerJoin(user, eq(user.id, notes.userId))
-			.where(
-				and(
-					options.filter,
-					eq(notes.userId, options.userId),
-					eq(noteEmbeddingState.userId, options.userId),
-					eq(noteEmbeddingState.status, embeddingState.indexed),
-					eq(noteEmbeddingState.model, provider.model),
-					eq(noteEmbeddingState.chunkerVersion, CHUNKER_VERSION),
-					eq(noteEmbeddingState.dimensions, queryVector.length),
-				),
-			),
+		semanticNoteIds(options, provider, queryVector),
 	])
-
-	const noteScores = new Map<string, number>()
-	for (const row of vectorRows) {
-		const score = cosineSimilarity(queryVector, blobToFloat32(row.embedding))
-		const current = noteScores.get(row.noteId)
-		if (current === undefined || score > current) noteScores.set(row.noteId, score)
-	}
-
-	const semanticIds = [...noteScores.entries()]
-		.sort((left, right) => right[1] - left[1] || left[0].localeCompare(right[0]))
-		.slice(0, SEMANTIC_NOTE_CANDIDATES)
-		.map(([id]) => id)
 
 	const fused = new Map<string, number>()
 	for (const [index, row] of keywordRows.entries()) {

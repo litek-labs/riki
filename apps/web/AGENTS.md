@@ -84,6 +84,7 @@ When a task touches a library below, consult its official documentation at the p
 - Never loop a per-row query helper inside a request handler; one request handles one resource. D1 allows 100 bound parameters per query and 50 queries per Worker invocation on the free plan.
 - One `db.batch([...])` per atomic multi-statement write. Helpers that loop internally break this.
 - Free tier also caps 5M rows read and 100k rows written per day, and since 2026-09-01 exceeding the daily limits makes queries fail outright. Read costs count, so do not poll a full page on a timer.
+- Never create tables or indexes at runtime. Embedding persistence is limited to Drizzle schema-defined `noteChunks` and `noteEmbeddingState`; local semantic retrieval scans `noteChunks` in process, while scalable D1 semantic search uses the explicit Cloudflare Vectorize external index. Detailed constraints live in `server/AGENTS.md` (`Embeddings` and `Cloudflare Vectorize derived index`).
 
 ## Reuse
 

@@ -45,6 +45,8 @@ export default defineNuxtConfig({
 			provider: '',
 			model: '',
 			dimensions: 0,
+			vectorStore: 'libsql',
+			vectorizeBinding: 'VECTORIZE_MEMOS',
 			apiKey: '',
 			baseUrl: '',
 			accountId: '',

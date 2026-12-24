@@ -97,20 +97,17 @@ export async function enqueueMissingNoteIndexPage(
 			return options.force || !current ? { row, hash } : null
 		}),
 	)
-	const statements = pendingRows.flatMap((pending) =>
-		pending
-			? [
-					noteIndexUpsertStatement(pending.row.id, pending.row.userId, pending.hash, {
-						force: options.force,
-					}),
-				]
-			: [],
+	const pending = pendingRows.filter((entry): entry is NonNullable<typeof entry> => Boolean(entry))
+	const statements = pending.map((entry) =>
+		noteIndexUpsertStatement(entry.row.id, entry.row.userId, entry.hash, {
+			force: options.force,
+		}),
 	)
 	const [first, ...rest] = statements
 	if (first) await db.batch([first, ...rest])
 	const hasMore = rows.length === options.limit
 	return {
-		queued: statements.length,
+		queued: pending.length,
 		nextCursor: hasMore ? rows[rows.length - 1]!.id : null,
 		done: !hasMore,
 	}

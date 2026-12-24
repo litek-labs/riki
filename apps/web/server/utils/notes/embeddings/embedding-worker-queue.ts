@@ -1,6 +1,7 @@
 import type { EmbeddingTask, EmbeddingTaskOutcome } from '#server/types/embeddings'
 import { and, asc, eq, gt, inArray, isNull, lt, lte, or, sql } from 'drizzle-orm'
 import { EmbeddingProviderError } from './embedding-provider'
+import { VectorizeAdapterError } from './embedding-vectorize'
 import { noteEmbeddingState } from '#server/db/schemas'
 import { db } from '#server/utils/db'
 import { embeddingState } from '#shared/types/embedding'
@@ -120,14 +121,16 @@ export async function releaseIndexTask(
 	if (!claimToken || error instanceof EmbeddingTaskLeaseLostError) return 'skipped'
 	const now = new Date()
 	const attempts = task.attempts + 1
-	const retryable =
-		error instanceof EmbeddingProviderError && error.retryable && attempts < MAX_ATTEMPTS
+	const failure =
+		error instanceof EmbeddingProviderError || error instanceof VectorizeAdapterError
+	const retryable = failure && error.retryable && attempts < MAX_ATTEMPTS
+	const errorCode = failure ? error.code : 'internal_error'
 	const released = await db
 		.update(noteEmbeddingState)
 		.set({
 			status: retryable ? embeddingState.pending : embeddingState.failed,
 			attempts,
-			lastErrorCode: error instanceof EmbeddingProviderError ? error.code : 'internal_error',
+			lastErrorCode: errorCode,
 			nextRetryAt: retryable ? new Date(now.getTime() + retryDelayMs(attempts)) : null,
 			processingAt: null,
 			claimToken: null,

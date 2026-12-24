@@ -2,6 +2,10 @@ import { z } from 'zod'
 import { db } from '#server/utils/db'
 import { userIndexRemovalStatements } from '#server/utils/notes/embeddings/embedding-index-store'
 import {
+	collectUserVectorizeIds,
+	deleteVectorizeIdsBestEffort,
+} from '#server/utils/notes/embeddings/embedding-vectorize'
+import {
 	beginUserIndexDeletion,
 	clearEmbeddingRebuildJob,
 	getEmbeddingRebuildJob,
@@ -15,7 +19,11 @@ export const rebuildIndexBodySchema = z.object({
 export async function deleteUserIndex(userId: string) {
 	const endDeletion = beginUserIndexDeletion(userId)
 	try {
-		await db.batch(userIndexRemovalStatements(userId))
+		const vectorIds = await collectUserVectorizeIds(userId)
+		const statements = userIndexRemovalStatements(userId)
+		const [first, ...rest] = statements
+		await db.batch([first!, ...rest])
+		await deleteVectorizeIdsBestEffort(vectorIds)
 		clearEmbeddingRebuildJob(userId)
 		return { id: userId }
 	} finally {

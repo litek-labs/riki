@@ -58,12 +58,13 @@ export async function updateNote(
 
 	const nextContent =
 		body.content !== undefined && body.content !== current.content ? body.content : undefined
+	const indexing = nextContent !== undefined && embeddingConfigured()
 	const [tagIds, referenceIds, contentHash] =
 		nextContent !== undefined
 			? await Promise.all([
 					resolveTagIdsForNames(userId, extractTagNames(nextContent)),
 					resolveNoteReferenceIds(userId, nextContent),
-					embeddingConfigured() ? noteContentHash(nextContent) : undefined,
+					indexing ? noteContentHash(nextContent) : undefined,
 				])
 			: [undefined, undefined, undefined]
 	const tagStatements: BatchItem<'sqlite'>[] = tagIds
