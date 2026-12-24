@@ -1,4 +1,3 @@
-import { enqueueMissingNoteIndexes } from './embedding-backfill'
 import { embeddingConfigured } from './embedding-provider'
 import { kickIndexWorker, startIndexWorker, stopIndexWorker } from './embedding-worker'
 import { RETRY_BASE_MS } from './embedding-worker-queue'
@@ -12,11 +11,17 @@ export function startEmbeddingRecovery(): (() => void) | null {
 	let failures = 0
 	let retryTimer: ReturnType<typeof setTimeout> | null = null
 
+	function clearRetry(): void {
+		if (!retryTimer) return
+		clearTimeout(retryTimer)
+		retryTimer = null
+	}
+
 	function scheduleRetry(): void {
 		if (stopped) return
 		const delay = Math.min(RECOVERY_RETRY_MAX_MS, RETRY_BASE_MS * 2 ** Math.min(failures, 6))
 		failures += 1
-		if (retryTimer) clearTimeout(retryTimer)
+		clearRetry()
 		retryTimer = setTimeout(() => {
 			retryTimer = null
 			void run()
@@ -28,7 +33,7 @@ export function startEmbeddingRecovery(): (() => void) | null {
 		if (stopped) return
 		kickIndexWorker()
 		try {
-			await enqueueMissingNoteIndexes()
+			await runTask('embeddings:recover')
 			if (stopped) return
 			failures = 0
 			kickIndexWorker()
@@ -42,10 +47,7 @@ export function startEmbeddingRecovery(): (() => void) | null {
 	void run()
 	return () => {
 		stopped = true
-		if (retryTimer) {
-			clearTimeout(retryTimer)
-			retryTimer = null
-		}
+		clearRetry()
 		stopIndexWorker()
 	}
 }
