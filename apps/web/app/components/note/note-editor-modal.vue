@@ -105,7 +105,7 @@ const imagePopoverRef = useTemplateRef<{
 	openAtSelection: () => void
 }>('imagePopoverRef')
 
-const isEmpty = computed(() => !content.value.trim())
+const isEmpty = computed(() => !content.value.trim() && !attachments.value.length)
 
 function openFilePicker() {
 	fileInput.value?.click()

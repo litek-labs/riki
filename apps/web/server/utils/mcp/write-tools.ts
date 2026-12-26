@@ -11,7 +11,7 @@ import { requiredNoteUpdatePermissions } from '#server/utils/notes/note-permissi
 import {
 	createNoteBodySchema,
 	hasNoteUpdateFields,
-	noteContentSchema,
+	noteContentInputSchema,
 	noteIdSchema,
 	noteStatus,
 	updateNoteBodyFieldsSchema,
@@ -27,17 +27,19 @@ export interface McpWriteDependencies {
 const maxNoteContentLength = 100_000
 
 export const noteCreateInputSchema = createNoteBodySchema.omit({ id: true, status: true }).extend({
-	content: noteContentSchema.max(maxNoteContentLength).describe('Note content in Markdown.'),
+	content: noteContentInputSchema
+		.max(maxNoteContentLength)
+		.describe('Note content in Markdown. May be empty when attachmentIds is non-empty.'),
 })
 
 export const noteUpdateInputSchema = updateNoteBodyFieldsSchema
 	.omit({ updatedAt: true })
 	.extend({
 		id: noteIdSchema.describe('Note id.'),
-		content: noteContentSchema
+		content: noteContentInputSchema
 			.max(maxNoteContentLength)
 			.optional()
-			.describe('Replacement note content in Markdown.'),
+			.describe('Replacement note content in Markdown. May be empty if an attachment remains.'),
 	})
 	.refine(hasNoteUpdateFields, { message: 'Empty update' })
 

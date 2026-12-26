@@ -85,11 +85,12 @@ export type NoteSort = (typeof noteSort)[keyof typeof noteSort]
 export const noteSortValues = Object.values(noteSort) as [NoteSort, ...NoteSort[]]
 
 export const noteIdSchema = z.string().trim().min(1).max(64)
-export const noteContentSchema = z.string().trim().min(1)
+export const noteContentInputSchema = z.string().trim()
+export const noteContentSchema = noteContentInputSchema.min(1)
 
 export const createNoteBodySchema = z.object({
 	id: noteIdSchema.optional(),
-	content: noteContentSchema,
+	content: noteContentInputSchema,
 	spaceId: z
 		.string()
 		.trim()
@@ -104,7 +105,7 @@ export const createNoteBodySchema = z.object({
 export type CreateNoteInput = z.input<typeof createNoteBodySchema>
 
 export const updateNoteBodyFieldsSchema = z.object({
-	content: noteContentSchema.optional(),
+	content: noteContentInputSchema.optional(),
 	spaceId: z.union([z.string().trim().min(1), z.null()]).optional(),
 	visibility: z.enum(noteVisibility).optional(),
 	status: z.enum(noteStatus).optional(),

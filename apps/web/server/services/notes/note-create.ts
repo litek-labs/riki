@@ -29,6 +29,9 @@ import { extractTagNames } from '#shared/utils/tag'
 type CreateNoteBody = z.output<typeof createNoteBodySchema>
 
 export async function createNote(userId: string, body: CreateNoteBody) {
+	if (!body.content && !body.attachmentIds?.length) {
+		throw createError({ status: 400, statusText: 'Content or attachments are required' })
+	}
 	if (body.spaceId) await assertOwnedSpace(userId, body.spaceId)
 
 	// A client-minted id makes this retryable. Ownership first, so an id belonging

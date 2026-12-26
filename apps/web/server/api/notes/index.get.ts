@@ -308,7 +308,11 @@ defineRouteMeta({
 						required: ['content'],
 						properties: {
 							id: { type: 'string', description: 'Client-minted id for idempotent creates.' },
-							content: { type: 'string' },
+							content: {
+								type: 'string',
+								description:
+									'Note content in Markdown. May be empty when attachmentIds is non-empty.',
+							},
 							spaceId: {
 								type: ['string', 'null'],
 								description: 'Space to assign to the note, or null for unassigned.',
@@ -326,9 +330,12 @@ defineRouteMeta({
 					UpdateNoteRequest: {
 						type: 'object',
 						description:
-							'At least one of content, spaceId, status, visibility, or attachmentIds must be present. updatedAt alone is not enough. Tags are derived from content.',
+							'At least one of content, spaceId, status, visibility, or attachmentIds must be present. updatedAt alone is not enough. Tags are derived from content. The resulting note must keep content or at least one attachment.',
 						properties: {
-							content: { type: 'string' },
+							content: {
+								type: 'string',
+								description: 'Note content in Markdown. May be empty if an attachment remains.',
+							},
 							spaceId: { type: ['string', 'null'] },
 							visibility: { $ref: '#/components/schemas/NoteVisibility' },
 							status: { $ref: '#/components/schemas/NoteStatus' },

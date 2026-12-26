@@ -2,6 +2,7 @@ import type { ObjectStorageConfig } from '#server/types/storage'
 import type { UpdateNoteBody } from '#shared/types/note'
 import type { BatchItem } from 'drizzle-orm/batch'
 import { and, eq } from 'drizzle-orm'
+import { createError } from 'nuxt/server'
 import { noteTags, notes } from '#server/db/schemas'
 import { resolveNoteLinkPreviews } from '#server/services/notes/note-link-metadata'
 import {
@@ -46,6 +47,19 @@ export async function updateNote(
 		if (stamp <= current.updatedAt.getTime()) return noteWithRelations(current, userId)
 	}
 
+	const nextContent =
+		body.content !== undefined && body.content !== current.content ? body.content : undefined
+	if (
+		!(nextContent ?? current.content) &&
+		(body.content !== undefined || body.attachmentIds !== undefined)
+	) {
+		const attachmentIds =
+			body.attachmentIds ?? (await attachmentsForNote(id)).map((attachment) => attachment.id)
+		if (!attachmentIds.length) {
+			throw createError({ status: 400, statusText: 'Content or attachments are required' })
+		}
+	}
+
 	const linkPreviews =
 		body.content !== undefined && body.content !== current.content
 			? await resolveNoteLinkPreviews(body.content, current.linkPreviews, current.content)
@@ -56,8 +70,6 @@ export async function updateNote(
 			? await planNoteAttachmentSync(id, userId, body.attachmentIds, storage)
 			: undefined
 
-	const nextContent =
-		body.content !== undefined && body.content !== current.content ? body.content : undefined
 	const indexing = nextContent !== undefined && embeddingConfigured()
 	const [tagIds, referenceIds, contentHash] =
 		nextContent !== undefined
